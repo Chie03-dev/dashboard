@@ -35,6 +35,22 @@ async def lifespan(app: FastAPI):
     # Initialize OpenTelemetry tracing
     setup_tracing(app)
     logger.info("Application started")
+    
+    # Auto-sync data on startup (for standalone/desktop mode)
+    import asyncio
+    async def initial_sync():
+        await asyncio.sleep(1)  # Wait for app to be ready
+        try:
+            from app.services.games import sync_games
+            from app.services.devfeed import sync_dev
+            sync_games()
+            sync_dev()
+            logger.info("Initial data sync completed")
+        except Exception:
+            logger.warning("Initial sync failed")
+    
+    asyncio.create_task(initial_sync())
+    
     yield
     close_all_clients()
     close_pool()
@@ -78,7 +94,7 @@ async def spa_fallback_middleware(request: Request, call_next):
     if response.status_code == 404 and request.method == "GET":
         path = request.url.path
         if not (path.startswith(("/api/", "/static/", "/docs/", "/redoc/")) or path in ("/healthz", "/metrics", "/docs", "/redoc", "/openapi.json")):
-            index_path = os.path.join("static", "index.html")
+            index_path = os.path.join(str(_STATIC_DIR), "index.html")
             if os.path.exists(index_path):
                 return FileResponse(index_path)
     return response
@@ -171,4 +187,13 @@ app.include_router(digest.router, prefix="/api")
 app.include_router(settings.router, prefix="/api")
 app.include_router(webhooks.router)
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
+import os
+from pathlib import Path
+
+# Resolve static directory relative to this file
+_STATIC_DIR = Path(__file__).parent.parent / "static"
+if not _STATIC_DIR.exists():
+    # Fallback for PyInstaller bundle
+    _STATIC_DIR = Path(os.getcwd()) / "static"
+
+app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
