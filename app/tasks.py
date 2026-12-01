@@ -5,7 +5,6 @@ from typing import Any
 from celery import shared_task
 
 from app.config import SYNC_MAX_RETRIES, SYNC_RETRY_BASE_DELAY, SYNC_RETRY_MAX_DELAY
-from app.db import init_db
 from app.fetchers import dead_letter_queue, fetcher_registry
 from app.logging_conf import get_logger, set_correlation_id, setup_logging
 
@@ -227,6 +226,3 @@ def run_full_sync():
     return results
 
 
-# Initialize DB when module is loaded (for worker startup)
-init_db()
-logger.info("Celery tasks module loaded, DB initialized")
