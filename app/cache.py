@@ -27,8 +27,8 @@ def get_redis() -> redis.Redis | None:
         _redis_client.ping()
         _redis_available = True
         logger.info("Redis connected at %s", url)
-    except Exception as e:
-        logger.warning("Redis unavailable; falling back to no cache: %s", e)
+    except Exception:
+        logger.warning("Redis unavailable; falling back to no cache")
         _redis_client = None
         _redis_available = False
     return _redis_client
@@ -47,7 +47,7 @@ def get(key: str) -> Any | None:
         if val is None:
             return None
         return json.loads(val)
-    except Exception as e:
+    except Exception:
         logger.warning("Redis GET failed for %s: %s", key, e)
         return None
 
@@ -59,7 +59,7 @@ def set(key: str, value: Any, ttl: int) -> bool:
     try:
         client.setex(key, ttl, json.dumps(value, default=str))
         return True
-    except Exception as e:
+    except Exception:
         logger.warning("Redis SET failed for %s: %s", key, e)
         return False
 
@@ -85,7 +85,7 @@ def clear_pattern(pattern: str) -> int:
         if keys:
             return client.delete(*keys)
         return 0
-    except Exception as e:
+    except Exception:
         logger.warning("Redis CLEAR PATTERN failed for %s: %s", pattern, e)
         return 0
 
