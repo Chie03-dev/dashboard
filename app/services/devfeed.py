@@ -1,91 +1,41 @@
 import logging
 
-from app.cache import cache_key, get, set
-from app.config import CACHE_TTL_GITHUB, CACHE_TTL_HN, GITHUB_TOKEN, HN_LIMIT
+from app.config import HN_LIMIT
 from app.db import get_conn, now_iso
-from app.http_clients import get_github_client, get_hn_client
+from app.fetchers import FetchStatus, fetcher_registry
 
 logger = logging.getLogger(__name__)
 
-HN_TOP_PATH = "/v0/topstories.json"
-HN_ITEM_PATH = "/v0/item/{}.json"
-GH_NOTIF_PATH = "/notifications"
-
 
 def fetch_hn():
+    """Fetch HackerNews items using the fetcher registry."""
     out = []
-    cache_k = cache_key("dev", "hn")
-    cached = get(cache_k)
-    if cached is not None:
-        logger.debug("Cache hit for hackernews")
-        return cached
-    try:
-        client = get_hn_client()
-        r = client.get(HN_TOP_PATH)
-        ids = r.json() or []
-        for sid in ids[:HN_LIMIT]:
-            try:
-                ir = client.get(HN_ITEM_PATH.format(sid))
-                item = ir.json() or {}
-                if not item.get("title"):
-                    continue
-                out.append(
-                    {
-                        "source": "hackernews",
-                        "external_id": str(item.get("id")),
-                        "title": item.get("title", ""),
-                        "url": item.get("url") or f"https://news.ycombinator.com/item?id={item.get('id')}",
-                    }
-                )
-            except Exception as e:
-                logger.warning("hn item failed", item_id=sid, error=str(e))
-        set(cache_k, out, CACHE_TTL_HN)
-    except Exception as e:
-        logger.error("hn fetch failed", error=str(e))
+    hn_fetcher = fetcher_registry.get("hackernews")
+    if hn_fetcher:
+        try:
+            result = hn_fetcher.fetch_with_retry()
+            if result.status in (FetchStatus.SUCCESS, FetchStatus.SKIPPED, FetchStatus.CACHED):
+                out.extend(result.items[:HN_LIMIT])
+            if result.status == FetchStatus.FAILED:
+                logger.warning("HackerNews fetcher failed: %s", result.error)
+        except Exception as e:
+            logger.warning("HackerNews fetcher error: %s", e)
     return out
 
 
 def fetch_github():
+    """Fetch GitHub notifications using the fetcher registry."""
     out = []
-    if not GITHUB_TOKEN:
-        logger.info("GITHUB_TOKEN not set; skipping github notifications")
-        return out
-    cache_k = cache_key("dev", "github")
-    cached = get(cache_k)
-    if cached is not None:
-        logger.debug("Cache hit for github")
-        return cached
-    try:
-        client = get_github_client()
-        r = client.get(
-            GH_NOTIF_PATH,
-            headers={
-                "Authorization": f"token {GITHUB_TOKEN}",
-                "Accept": "application/vnd.github+json",
-            },
-        )
-        data = r.json() or []
-        for n in data:
-            try:
-                subject = n.get("subject") or {}
-                title = subject.get("title") or n.get("id")
-                url = subject.get("url")
-                if not url:
-                    repo = n.get("repository") or {}
-                    url = repo.get("html_url")
-                out.append(
-                    {
-                        "source": "github",
-                        "external_id": str(n.get("id")),
-                        "title": title,
-                        "url": url,
-                    }
-                )
-            except Exception as e:
-                logger.warning("github item parse error", error=str(e))
-        set(cache_k, out, CACHE_TTL_GITHUB)
-    except Exception as e:
-        logger.error("github fetch failed", error=str(e))
+    github_fetcher = fetcher_registry.get("github")
+    if github_fetcher:
+        try:
+            result = github_fetcher.fetch_with_retry()
+            if result.status in (FetchStatus.SUCCESS, FetchStatus.SKIPPED, FetchStatus.CACHED):
+                out.extend(result.items)
+            if result.status == FetchStatus.FAILED:
+                logger.warning("GitHub fetcher failed: %s", result.error)
+        except Exception as e:
+            logger.warning("GitHub fetcher error: %s", e)
     return out
 
 
