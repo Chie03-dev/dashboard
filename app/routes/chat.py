@@ -43,5 +43,6 @@ def chat(payload: ChatIn):
             kwargs["max_tokens"] = payload.max_tokens
         resp = client.chat.completions.create(**kwargs)
         return {"reply": resp.choices[0].message.content or ""}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        logger.exception("Chat completion failed")
+        raise HTTPException(status_code=500, detail="Chat completion failed")
