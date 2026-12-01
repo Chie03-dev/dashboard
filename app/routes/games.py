@@ -2,8 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.auth import get_current_tenant
-from app.db import get_conn
+from app.db import _use_postgres, get_conn
 from app.services.games import sync_games
+
+# SQL placeholder style: %s for PostgreSQL, ? for SQLite
+PH = "%s" if _use_postgres else "?"
 
 router = APIRouter()
 
@@ -23,7 +26,7 @@ def list_games(tenant_id: str = Depends(get_current_tenant)):
     conn = get_conn()
     try:
         rows = [dict(r) for r in conn.execute(
-            "SELECT * FROM games WHERE tenant_id = ? ORDER BY created_at DESC",
+            f"SELECT * FROM games WHERE tenant_id = {PH} ORDER BY created_at DESC",
             (tenant_id,),
         ).fetchall()]
     finally:
@@ -50,7 +53,7 @@ def list_wishlist(tenant_id: str = Depends(get_current_tenant)):
     conn = get_conn()
     try:
         rows = [dict(r) for r in conn.execute(
-            "SELECT * FROM wishlist WHERE tenant_id = ? ORDER BY created_at DESC",
+            f"SELECT * FROM wishlist WHERE tenant_id = {PH} ORDER BY created_at DESC",
             (tenant_id,),
         ).fetchall()]
     finally:
@@ -66,7 +69,7 @@ def add_wishlist(item: WishlistIn, tenant_id: str = Depends(get_current_tenant))
     conn = get_conn()
     try:
         conn.execute(
-            "INSERT OR IGNORE INTO wishlist (tenant_id, name, created_at) VALUES (?, ?, ?)",
+            f"INSERT OR IGNORE INTO wishlist (tenant_id, name, created_at) VALUES ({PH}, {PH}, {PH})",
             (tenant_id, name, __import__("datetime").datetime.utcnow().isoformat()),
         )
         conn.commit()
@@ -79,7 +82,7 @@ def add_wishlist(item: WishlistIn, tenant_id: str = Depends(get_current_tenant))
 def delete_wishlist(item_id: int, tenant_id: str = Depends(get_current_tenant)):
     conn = get_conn()
     try:
-        conn.execute("DELETE FROM wishlist WHERE id = ? AND tenant_id = ?", (item_id, tenant_id))
+        conn.execute(f"DELETE FROM wishlist WHERE id = {PH} AND tenant_id = {PH}", (item_id, tenant_id))
         conn.commit()
     finally:
         conn.close()
