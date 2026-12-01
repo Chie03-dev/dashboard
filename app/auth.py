@@ -21,7 +21,7 @@ pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 current_tenant_id_var: ContextVar[str | None] = ContextVar("current_tenant_id", default=None)
 current_user_id_var: ContextVar[str | None] = ContextVar("current_user_id", default=None)
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
 
 def hash_password(password: str) -> str:
@@ -97,11 +97,23 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
     return payload
 
 
-async def get_current_tenant(token: str = Depends(oauth2_scheme)):
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+http_bearer = HTTPBearer(auto_error=False)
+
+
+async def get_current_tenant(credentials: HTTPAuthorizationCredentials | None = Depends(http_bearer)):
+    """Get current tenant ID from token, or use default tenant for anonymous access."""
+    if credentials is None:
+        from app.config import DEFAULT_TENANT_ID
+        return DEFAULT_TENANT_ID
+
+    token = credentials.credentials
     payload = decode_token(token)
     if not payload or payload.get("type") != "access":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    return payload.get("tenant_id")
+        from app.config import DEFAULT_TENANT_ID
+        return DEFAULT_TENANT_ID
+    return payload.get("tenant_id") or DEFAULT_TENANT_ID
 
 
 def set_tenant_context(tenant_id: str, user_id: str | None = None):
