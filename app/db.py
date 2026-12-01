@@ -15,7 +15,7 @@ from app.config import (
 
 logger = logging.getLogger(__name__)
 
-_use_postgres = bool(EFFECTIVE_DATABASE_URL)
+_use_postgres = EFFECTIVE_DATABASE_URL.startswith(("postgresql://", "postgres://", "pgbouncer://"))
 _pg_pool: object | None = None
 
 
@@ -234,7 +234,7 @@ def _init_postgres(conn):
         # Create archived tables for history retention
         cur.execute(
             """
-            CREATE TABLE IF NOT EXISTS games_archive (
+        CREATE TABLE IF NOT EXISTS games_archive (
                 LIKE games INCLUDING ALL
             )
             """
@@ -306,6 +306,47 @@ def _init_sqlite(conn):
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             UNIQUE(tenant_id, email)
         );
+        CREATE TABLE IF NOT EXISTS games (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tenant_id TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+            source TEXT NOT NULL,
+            external_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            platform TEXT,
+            url TEXT,
+            thumbnail TEXT,
+            category TEXT,
+            end_date TEXT,
+            notified_at TEXT,
+            reminder_sent_at TEXT,
+            wishlist_notified_at TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(tenant_id, source, external_id)
+        );
+        CREATE TABLE IF NOT EXISTS dev_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tenant_id TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+            source TEXT NOT NULL,
+            external_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            url TEXT,
+            fetched_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(tenant_id, source, external_id)
+        );
+        CREATE TABLE IF NOT EXISTS digests (
+            tenant_id TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+            date TEXT NOT NULL,
+            text TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            PRIMARY KEY (tenant_id, date)
+        );
+        CREATE TABLE IF NOT EXISTS wishlist (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tenant_id TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+            name TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(tenant_id, name)
+        );
         CREATE TABLE IF NOT EXISTS games_archive (
             id INTEGER PRIMARY KEY,
             tenant_id TEXT NOT NULL,
@@ -366,7 +407,7 @@ def _init_sqlite(conn):
         )
         conn.commit()
     except Exception:
-        pass
+        logging.exception("Failed to insert default tenant")
 
 
 def _migrate_sqlite_add_tenant_id(conn):
@@ -382,8 +423,8 @@ def _migrate_sqlite_add_tenant_id(conn):
             conn.execute(f"ALTER TABLE games ADD COLUMN tenant_id TEXT NOT NULL DEFAULT '{DEFAULT_TENANT_ID}'")
             # Update unique constraint - SQLite doesn't support ALTER COLUMN, so we need to recreate
             conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_games_tenant_source_ext ON games (tenant_id, source, external_id)")
-    except Exception as e:
-        logger.warning("Failed to migrate games table: %s", e)
+    except Exception:
+        logger.warning("Failed to migrate games table")
 
     # Check dev_items table
     try:
