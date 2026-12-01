@@ -1,169 +1,43 @@
 import logging
 from datetime import UTC, datetime, timedelta
 
-from app.cache import cache_key, get, set
-from app.config import CACHE_TTL_GAMES
 from app.db import get_conn, now_iso
-from app.http_clients import get_epic_client, get_gamerpower_client
+from app.fetchers import FetchStatus, fetcher_registry
 
 logger = logging.getLogger(__name__)
 
-GAMERPOWER_PATH = "/api/giveaways?platform=pc&sort-by=date"
-EPIC_PATH = "/freeGamesPromotions?locale=en-US&country=US&allowCountries=US"
 
 
-def _parse_gp_date(s):
-    if not s or s == "N/A":
-        return None
-    try:
-        dt = datetime.strptime(s, "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
-        return dt.isoformat()
-    except Exception:
-        try:
-            dt = datetime.fromisoformat(s)
-            return dt.isoformat()
-        except Exception:
-            return None
 
-
-def fetch_gamerpower():
-    out = []
-    cache_k = cache_key("games", "gamerpower")
-    cached = get(cache_k)
-    if cached is not None:
-        logger.debug("Cache hit for gamerpower")
-        return cached
-    try:
-        client = get_gamerpower_client()
-        r = client.get(GAMERPOWER_PATH)
-        data = r.json()
-        if not isinstance(data, list):
-            return out
-        for item in data:
-            try:
-                if item.get("type") not in (None, "Game"):
-                    pass
-                out.append(
-                    {
-                        "source": "gamerpower",
-                        "external_id": str(item.get("id")),
-                        "title": item.get("title", ""),
-                        "platform": item.get("platforms", ""),
-                        "url": item.get("open_giveaway_url") or item.get("gamerpower_url"),
-                        "thumbnail": item.get("thumbnail") or item.get("image"),
-                        "category": item.get("type") or "Game",
-                        "end_date": _parse_gp_date(item.get("end_date")),
-                    }
-                )
-            except Exception as e:
-                logger.warning("gamerpower item parse error", error=str(e))
-        set(cache_k, out, CACHE_TTL_GAMES)
-    except Exception as e:
-        logger.error("gamerpower fetch failed", error=str(e))
-    return out
-
-
-def _epic_slug(el):
-    for key in ("catalogNs",):
-        mappings = (el.get(key) or {}).get("mappings") or []
-        for m in mappings:
-            if m.get("pageSlug"):
-                return m["pageSlug"]
-    for m in el.get("offerMappings") or []:
-        if m.get("pageSlug"):
-            return m["pageSlug"]
-    return None
-
-
-def _flatten_promos(groups):
-    out = []
-    for g in groups or []:
-        for po in (g.get("promotionalOffers") or []):
-            out.append(po)
-    return out
-
-
-def fetch_epic():
-    out = []
-    cache_k = cache_key("games", "epic")
-    cached = get(cache_k)
-    if cached is not None:
-        logger.debug("Cache hit for epic")
-        return cached
-    try:
-        client = get_epic_client()
-        r = client.get(EPIC_PATH)
-        data = r.json()
-        elements = (((data.get("data") or {}).get("Catalog") or {}).get("searchStore") or {}).get("elements") or []
-        for el in elements:
-            try:
-                price = ((el.get("price") or {}).get("totalPrice") or {}).get("discountPrice")
-                price = 0 if price is None else price
-                promos = el.get("promotions") or {}
-                current = _flatten_promos(promos.get("promotionalOffers"))
-                upcoming = _flatten_promos(promos.get("upcomingPromotionalOffers"))
-                has_100 = any(
-                    (po.get("discountSetting") or {}).get("discountPercentage") == 100
-                    for po in (current + upcoming)
-                )
-                if not (price == 0 or has_100):
-                    continue
-
-                end = None
-                hundred_current = [po for po in current if (po.get("discountSetting") or {}).get("discountPercentage") == 100]
-                hundred_upcoming = [po for po in upcoming if (po.get("discountSetting") or {}).get("discountPercentage") == 100]
-                candidates = hundred_current or (current if price == 0 else []) or hundred_upcoming
-                if candidates:
-                    end = candidates[0].get("endDate")
-                if not end:
-                    for lo in (el.get("price") or {}).get("lineOffers") or []:
-                        for r in lo.get("appliedRules") or []:
-                            if r.get("endDate"):
-                                end = r["endDate"]
-                                break
-                        if end:
-                            break
-                if not end:
-                    end = el.get("expiryDate")
-                if end:
-                    try:
-                        dt = datetime.fromisoformat(str(end))
-                        end = dt.isoformat()
-                    except Exception:
-                        pass
-
-                slug = _epic_slug(el)
-                url = f"https://store.epicgames.com/en-US/p/{slug}" if slug else None
-                thumbnail = None
-                for ki in el.get("keyImages") or []:
-                    if ki.get("type") in ("OfferImageTall", "Thumbnail", "OfferImageWide"):
-                        thumbnail = ki.get("url")
-                        break
-                offer_type = el.get("offerType") or "BASE_GAME"
-                category_map = {"BASE_GAME": "Game", "ADD_ON": "DLC", "BUNDLE": "Bundle"}
-                category = category_map.get(offer_type, offer_type)
-                out.append(
-                    {
-                        "source": "epic",
-                        "external_id": str(el.get("id")),
-                        "title": el.get("title", ""),
-                        "platform": "PC (Epic)",
-                        "url": url,
-                        "thumbnail": thumbnail,
-                        "category": category,
-                        "end_date": end,
-                    }
-                )
-            except Exception as e:
-                logger.warning("epic item parse error", error=str(e))
-        set(cache_k, out, CACHE_TTL_GAMES)
-    except Exception as e:
-        logger.error("epic fetch failed", error=str(e))
-    return out
 
 
 def fetch_all_games():
-    return fetch_gamerpower() + fetch_epic()
+    """Fetch free games from all registered fetchers using the fetcher registry."""
+    items = []
+
+    gamerpower_fetcher = fetcher_registry.get("gamerpower")
+    if gamerpower_fetcher:
+        try:
+            result = gamerpower_fetcher.fetch_with_retry()
+            if result.status in (FetchStatus.SUCCESS, FetchStatus.SKIPPED, FetchStatus.CACHED):
+                items.extend(result.items)
+            if result.status == FetchStatus.FAILED:
+                logger.warning("GamerPower fetcher failed: %s", result.error)
+        except Exception as e:
+            logger.warning("GamerPower fetcher error: %s", e)
+
+    epic_fetcher = fetcher_registry.get("epic")
+    if epic_fetcher:
+        try:
+            result = epic_fetcher.fetch_with_retry()
+            if result.status in (FetchStatus.SUCCESS, FetchStatus.SKIPPED, FetchStatus.CACHED):
+                items.extend(result.items)
+            if result.status == FetchStatus.FAILED:
+                logger.warning("Epic fetcher failed: %s", result.error)
+        except Exception as e:
+            logger.warning("Epic fetcher error: %s", e)
+
+    return items
 
 
 def _get_tenant_id(conn):
@@ -217,7 +91,7 @@ def sync_games():
         try:
             notifier.notify_new_game(g)
         except Exception as e:
-            logger.error("notify_new_game failed", error=str(e))
+            logger.error("notify_new_game failed")
         # mark notified
         try:
             conn = get_conn()
@@ -228,7 +102,7 @@ def sync_games():
             conn.commit()
             conn.close()
         except Exception as e:
-            logger.error("mark notified failed", error=str(e))
+            logger.error("mark notified failed")
 
     # wishlist matches
     try:
@@ -260,13 +134,13 @@ def sync_games():
             conn.commit()
         conn.close()
     except Exception as e:
-        logger.error("wishlist matching failed", error=str(e))
+        logger.error("wishlist matching failed")
 
     # reminders
     try:
         _send_reminders(tenant_id)
     except Exception as e:
-        logger.error("reminders failed", error=str(e))
+        logger.error("reminders failed")
 
     return items
 
@@ -317,7 +191,7 @@ def _send_reminders(tenant_id: str):
             try:
                 notifier.notify_reminder(game)
             except Exception as e:
-                logger.error("notify_reminder failed", error=str(e))
+                logger.error("notify_reminder failed")
                 continue
             try:
                 conn = get_conn()
@@ -328,4 +202,4 @@ def _send_reminders(tenant_id: str):
                 conn.commit()
                 conn.close()
             except Exception as e:
-                logger.error("mark reminder failed", error=str(e))
+                logger.error("mark reminder failed")
