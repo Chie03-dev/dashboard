@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -63,42 +64,94 @@ class DeadLetterEntry:
 
 class DeadLetterQueue:
     """Queue for storing failed fetch attempts for later retry."""
-    
-    def __init__(self, max_size: int = 1000):
+
+    def __init__(self, max_size: int = 1000, persist_path: str | None = None):
         self.max_size = max_size
+        self.persist_path = persist_path
         self._queue: list[DeadLetterEntry] = []
-    
+        self._load()
+
+    def _load(self):
+        """Load queue from persistence file."""
+        if not self.persist_path:
+            return
+        try:
+            if os.path.exists(self.persist_path):
+                with open(self.persist_path, "r") as f:
+                    data = json.load(f)
+                self._queue = [
+                    DeadLetterEntry(
+                        fetcher_name=e["fetcher_name"],
+                        error=e["error"],
+                        timestamp=datetime.fromisoformat(e["timestamp"]),
+                        attempt=e["attempt"],
+                        max_retries=e["max_retries"],
+                        payload=e.get("payload", {}),
+                        id=e.get("id", str(uuid.uuid4())[:8]),
+                    )
+                    for e in data
+                ]
+                logger.info("Loaded %d dead letter queue entries from %s", len(self._queue), self.persist_path)
+        except Exception as e:
+            logger.warning("Failed to load dead letter queue: %s", e)
+
+    def _save(self):
+        """Save queue to persistence file."""
+        if not self.persist_path:
+            return
+        try:
+            os.makedirs(os.path.dirname(self.persist_path), exist_ok=True)
+            data = [
+                {
+                    "fetcher_name": e.fetcher_name,
+                    "error": e.error,
+                    "timestamp": e.timestamp.isoformat(),
+                    "attempt": e.attempt,
+                    "max_retries": e.max_retries,
+                    "payload": e.payload,
+                    "id": e.id,
+                }
+                for e in self._queue
+            ]
+            with open(self.persist_path, "w") as f:
+                json.dump(data, f, indent=2)
+        except Exception as e:
+            logger.warning("Failed to save dead letter queue: %s", e)
+
     def add(self, entry: DeadLetterEntry):
         if len(self._queue) >= self.max_size:
             # Remove oldest entry
             self._queue.pop(0)
         self._queue.append(entry)
+        self._save()
         logger.warning(
             "Added to dead letter queue: %s (attempt %d/%d)",
             entry.fetcher_name,
             entry.attempt,
             entry.max_retries,
         )
-    
+
     def get_all(self) -> list[DeadLetterEntry]:
         return list(self._queue)
-    
+
     def remove(self, entry_id: str) -> bool:
         for i, entry in enumerate(self._queue):
             if entry.id == entry_id:
                 self._queue.pop(i)
+                self._save()
                 return True
         return False
-    
+
     def clear(self):
         self._queue.clear()
-    
+        self._save()
+
     def __len__(self):
         return len(self._queue)
 
 
-# Global dead letter queue
-dead_letter_queue = DeadLetterQueue()
+# Global dead letter queue (persists to .cache/dead_letter.json)
+dead_letter_queue = DeadLetterQueue(max_size=500, persist_path=".cache/dead_letter.json")
 
 
 class BaseFetcher(ABC):
