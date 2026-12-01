@@ -109,6 +109,7 @@ def register(user_data: UserCreate):
                 )
                 tenant_id = cur.fetchone()[0]
             except Exception:
+                logger.exception("Failed to create tenant")
                 raise HTTPException(status_code=400, detail="Tenant slug already exists")
         else:
             # Use default tenant
@@ -133,6 +134,7 @@ def register(user_data: UserCreate):
             )
             user_id = cur.fetchone()[0]
         except Exception:
+            logger.exception("Failed to get user ID")
             raise HTTPException(status_code=400, detail="Email already registered in this tenant")
 
         conn.commit()
@@ -196,6 +198,7 @@ def create_tenant(tenant_data: TenantCreate, user: dict = Depends(get_current_us
             t = cur.fetchone()
             conn.commit()
         except Exception:
+            logger.exception("Failed to create tenant")
             raise HTTPException(status_code=400, detail="Tenant slug already exists")
     return TenantResponse(id=str(t[0]), name=t[1], slug=t[2], settings=_parse_settings(t[3]), created_at=str(t[4]))
 
