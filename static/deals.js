@@ -1,23 +1,60 @@
 async function fetchJSON(url){ const r=await fetch(url); if(!r.ok) throw new Error(r.statusText); return r.json(); }
+
+function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+
 function esc(s){
   return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+
 function skeletonCards(el, n){
   el.innerHTML = Array.from({length:n}).map(()=>'<div class="card skeleton skeleton--card"></div>').join('');
 }
+
 function empty(el, msg){
   const tag = el.tagName === 'UL' ? 'li' : 'div';
   el.innerHTML = `<${tag} class="empty">${esc(msg)}</${tag}>`;
 }
+
 function imgTag(src, alt){
   if(!src) return '';
-  return `<div class="thumb"><img src="${esc(src)}" alt="${esc(alt||'')}" decoding="async" onerror="this.parentElement.classList.add('thumb--broken')" /></div>`;
+  return `<div class="thumb"><img src="${esc(src)}" alt="${esc(alt||'')}" decoding="async" loading="lazy" onerror="this.parentElement.classList.add('thumb--broken')" /></div>`;
 }
+
+function showToast(message, type='info'){
+  let container = document.getElementById('toast-container');
+  if(!container){
+    container = document.createElement('div');
+    container.id = 'toast-container';
+    container.className = 'toast-container';
+    document.body.appendChild(container);
+  }
+  const toast = document.createElement('div');
+  toast.className = `toast toast--${type}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => { toast.style.animation = 'slideInRight 0.3s ease reverse'; setTimeout(() => toast.remove(), 300); }, 4000);
+}
+
+function setTheme(theme){
+  document.body.setAttribute('data-theme', theme);
+  localStorage.setItem('theme', theme);
+  const toggle = document.getElementById('themeToggle');
+  if(toggle) toggle.textContent = theme === 'dark' ? '☀️' : '🌙';
+}
+
+function initTheme(){
+  const saved = localStorage.getItem('theme');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const theme = saved || (prefersDark ? 'dark' : 'light');
+  setTheme(theme);
+}
+
 async function loadDeals(){
-  skeletonCards(document.getElementById('deals'), 6);
+  const el = document.getElementById('deals');
+  if(!el) return;
+  skeletonCards(el, 6);
   let items=[];
-  try { items=await fetchJSON('/api/deals'); } catch(e){ items=[]; }
-  const el=document.getElementById('deals');
+  try { items=await fetchJSON('/api/deals'); } catch(e){ items=[]; showToast('Failed to load deals', 'error'); }
   el.innerHTML='';
   if(!items.length){ empty(el,'No deals available'); return; }
   for(const d of items){
@@ -36,4 +73,13 @@ async function loadDeals(){
     el.appendChild(card);
   }
 }
-loadDeals();
+
+document.addEventListener('DOMContentLoaded', () => {
+  initTheme();
+  const toggle = document.getElementById('themeToggle');
+  if(toggle) toggle.addEventListener('click', () => {
+    const current = document.body.getAttribute('data-theme') || 'dark';
+    setTheme(current === 'dark' ? 'light' : 'dark');
+  });
+  loadDeals();
+});

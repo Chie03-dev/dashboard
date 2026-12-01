@@ -1,4 +1,7 @@
 async function fetchJSON(url){ const r=await fetch(url); if(!r.ok) throw new Error(r.statusText); return r.json(); }
+
+function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+
 function countdown(end){
   if(!end) return '';
   const t=new Date(end).getTime();
@@ -9,43 +12,90 @@ function countdown(end){
   const m=Math.floor((diff%3600000)/60000);
   return `Ends in ${h}h ${m}m`;
 }
+
 function esc(s){
   return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+
 function skeletonCards(el, n){
   el.innerHTML = Array.from({length:n}).map(()=>'<div class="card skeleton skeleton--card"></div>').join('');
 }
+
 function empty(el, msg){
   const tag = el.tagName === 'UL' ? 'li' : 'div';
   el.innerHTML = `<${tag} class="empty">${esc(msg)}</${tag}>`;
 }
+
 function imgTag(src, alt){
   if(!src) return '';
-  return `<div class="thumb"><img src="${esc(src)}" alt="${esc(alt||'')}" decoding="async" onerror="this.parentElement.classList.add('thumb--broken')" /></div>`;
+  return `<div class="thumb"><img src="${esc(src)}" alt="${esc(alt||'')}" decoding="async" loading="lazy" onerror="this.parentElement.classList.add('thumb--broken')" /></div>`;
+}
+
+function platformTag(platform){
+  if(!platform) return '';
+  const platforms = platform.split(',').map(p => p.trim()).filter(Boolean);
+  if(!platforms.length) return '';
+  const icons = {'windows':'🪟','mac':'🍎','linux':'🐧','web':'🌐','ps5':'🎮','ps4':'🎮','xbox':'🎮','switch':'🎮','android':'🤖','ios':'📱'};
+  return platforms.map(p => {
+    const key = p.toLowerCase();
+    const icon = icons[key] || '🖥️';
+    return `<span class="platform-icon" title="${esc(p)}">${icon}</span>`;
+  }).join('');
+}
+
+function showToast(message, type='info'){
+  let container = document.getElementById('toast-container');
+  if(!container){
+    container = document.createElement('div');
+    container.id = 'toast-container';
+    container.className = 'toast-container';
+    document.body.appendChild(container);
+  }
+  const toast = document.createElement('div');
+  toast.className = `toast toast--${type}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => { toast.style.animation = 'slideInRight 0.3s ease reverse'; setTimeout(() => toast.remove(), 300); }, 4000);
+}
+
+function setTheme(theme){
+  document.body.setAttribute('data-theme', theme);
+  localStorage.setItem('theme', theme);
+  const toggle = document.getElementById('themeToggle');
+  if(toggle) toggle.textContent = theme === 'dark' ? '☀️' : '🌙';
+}
+
+function initTheme(){
+  const saved = localStorage.getItem('theme');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const theme = saved || (prefersDark ? 'dark' : 'light');
+  setTheme(theme);
 }
 
 let allGames=[];
 async function loadGames(){
-  skeletonCards(document.getElementById('games'), 6);
+  const el = document.getElementById('games');
+  if(!el) return;
+  skeletonCards(el, 6);
   try { allGames=await fetchJSON('/api/games'); } catch(e){ allGames=[]; }
   const cats=[...new Set(allGames.map(g=>g.category).filter(Boolean))].sort();
   const sel=document.getElementById('catFilter');
-  sel.innerHTML='<option value="">All</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
-  // apply saved defaults
+  if(sel) sel.innerHTML='<option value="">All</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
   try {
     const ds = localStorage.getItem('defaultGameSort');
-    if (ds) document.getElementById('gameSort').value = ds;
+    if(ds) document.getElementById('gameSort').value = ds;
     const dc = localStorage.getItem('defaultGameCat');
-    if (dc) {
+    if(dc){
       const opt = [...sel.options].find(o=>o.value===dc);
-      if (opt) sel.value = dc;
+      if(opt) sel.value = dc;
     }
   } catch(e){}
   renderGames();
 }
+
 function renderGames(){
-  const mode=document.getElementById('gameSort').value;
-  const cat=document.getElementById('catFilter').value;
+  const mode=document.getElementById('gameSort')?.value || 'created';
+  const cat=document.getElementById('catFilter')?.value || '';
   const filtered=cat?allGames.filter(g=>g.category===cat):allGames;
   const sorted=[...filtered].sort((a,b)=>{
     if(mode==='platform') return String(a.platform||'').localeCompare(String(b.platform||''));
@@ -54,6 +104,7 @@ function renderGames(){
     return new Date(b.created_at||0).getTime()-new Date(a.created_at||0).getTime();
   });
   const el=document.getElementById('games');
+  if(!el) return;
   el.innerHTML='';
   if(!sorted.length){ empty(el,'No free games yet'); return; }
   for(const g of sorted){
@@ -63,15 +114,25 @@ function renderGames(){
     card.innerHTML=`${imgTag(g.thumbnail,g.title)}
       <div class="card__body">
         <h3>${esc(g.title)}</h3>
-        <div class="meta">${esc(g.category||'Game')} · ${esc(g.platform||'')} · ${esc(g.source||'')}</div>
+        <div class="meta">${platformTag(g.platform)} ${esc(g.category||'Game')} · ${esc(g.source||'')}</div>
         <div class="card__foot">
-          ${cd?`<span class="chip ${cd==='Expired'?'chip--muted':''}">${esc(cd)}</span>`:''}
+          ${cd?`<span class="chip ${cd==='Expired'?'chip--muted':'chip--warning'}">${esc(cd)}</span>`:''}
           <a class="link" href="${esc(g.url||'#')}" target="_blank" rel="noopener">Open</a>
         </div>
       </div>`;
     el.appendChild(card);
   }
 }
-document.getElementById('gameSort').addEventListener('change',renderGames);
-document.getElementById('catFilter').addEventListener('change',renderGames);
-loadGames();
+
+document.addEventListener('DOMContentLoaded', () => {
+  initTheme();
+  const toggle = document.getElementById('themeToggle');
+  if(toggle) toggle.addEventListener('click', () => {
+    const current = document.body.getAttribute('data-theme') || 'dark';
+    setTheme(current === 'dark' ? 'light' : 'dark');
+  });
+
+  document.getElementById('gameSort')?.addEventListener('change', renderGames);
+  document.getElementById('catFilter')?.addEventListener('change', renderGames);
+  loadGames();
+});
