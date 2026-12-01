@@ -1,5 +1,6 @@
 import time
-from typing import Callable, Any
+from collections.abc import Callable
+from typing import Any
 
 from celery import shared_task
 
@@ -46,7 +47,7 @@ def retry_with_backoff(func: Callable, *args, max_retries: int = 3, base_delay: 
 def sync_games_task(self):
     """Sync free games from all sources using fetcher architecture."""
     cid = set_correlation_id()
-    logger.info("Starting games sync task", task_id=self.request.id, correlation_id=cid)
+    logger.info("Starting games sync task", task_id=self.request.id)
     start = time.perf_counter()
     
     try:
@@ -70,15 +71,14 @@ def sync_games_task(self):
         # Store items in database
         from app.services import games as games_service
         stored_count = 0
-        for item in all_items:
-            try:
-                games_service.sync_games()  # This will handle deduplication
-                stored_count += 1
-            except Exception as e:
-                logger.warning("Failed to store game item", error=str(e))
+        try:
+            games_service.sync_games()  # This will handle deduplication
+            stored_count = len(all_items)
+        except Exception as e:
+            logger.warning("Failed to store game items: %s", e)
         
         duration = time.perf_counter() - start
-        logger.info("Games sync completed", duration=duration, items_fetched=len(all_items), items_stored=stored_count, correlation_id=cid)
+        logger.info("Games sync completed", items_fetched=len(all_items), items_stored=stored_count)
         
         # Check dead letter queue
         dlq_count = len(dead_letter_queue)
@@ -88,7 +88,7 @@ def sync_games_task(self):
         return {"status": "success", "items_fetched": len(all_items), "items_stored": stored_count, "duration": duration, "dead_letter_count": dlq_count}
     except Exception as e:
         duration = time.perf_counter() - start
-        logger.error("Games sync failed", error=str(e), duration=duration, correlation_id=cid)
+        logger.error("Games sync failed")
         raise
 
 
@@ -96,7 +96,7 @@ def sync_games_task(self):
 def sync_dev_task(self):
     """Sync dev feed items from HackerNews and GitHub using fetcher architecture."""
     cid = set_correlation_id()
-    logger.info("Starting dev feed sync task", task_id=self.request.id, correlation_id=cid)
+    logger.info("Starting dev feed sync task", task_id=self.request.id)
     start = time.perf_counter()
     
     try:
@@ -120,15 +120,14 @@ def sync_dev_task(self):
         # Store items in database
         from app.services import devfeed
         stored_count = 0
-        for item in all_items:
-            try:
-                devfeed.sync_dev()  # This will handle deduplication
-                stored_count += 1
-            except Exception as e:
-                logger.warning("Failed to store dev item", error=str(e))
+        try:
+            devfeed.sync_dev()  # This will handle deduplication
+            stored_count = len(all_items)
+        except Exception as e:
+            logger.warning("Failed to store dev items: %s", e)
         
         duration = time.perf_counter() - start
-        logger.info("Dev feed sync completed", duration=duration, items_fetched=len(all_items), items_stored=stored_count, correlation_id=cid)
+        logger.info("Dev feed sync completed", items_fetched=len(all_items), items_stored=stored_count)
         
         # Check dead letter queue
         dlq_count = len(dead_letter_queue)
@@ -138,14 +137,14 @@ def sync_dev_task(self):
         return {"status": "success", "items_fetched": len(all_items), "items_stored": stored_count, "duration": duration, "dead_letter_count": dlq_count}
     except Exception as e:
         duration = time.perf_counter() - start
-        logger.error("Dev feed sync failed", error=str(e), duration=duration, correlation_id=cid)
+        logger.error("Dev feed sync failed")
         raise
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=60, autoretry_for=(Exception,), retry_backoff=True, retry_backoff_max=600, retry_jitter=True)
 def build_digest_task(self):
     """Build daily LLM digest."""
     cid = set_correlation_id()
-    logger.info("Starting digest build task", task_id=self.request.id, correlation_id=cid)
+    logger.info("Starting digest build task", task_id=self.request.id)
     start = time.perf_counter()
     
     try:
@@ -158,11 +157,11 @@ def build_digest_task(self):
             max_delay=SYNC_RETRY_MAX_DELAY,
         )
         duration = time.perf_counter() - start
-        logger.info("Digest build completed", duration=duration, text_length=len(text), correlation_id=cid)
+        logger.info("Digest build completed", text_length=len(text))
         return {"status": "success", "text_length": len(text), "duration": duration}
     except Exception as e:
         duration = time.perf_counter() - start
-        logger.error("Digest build failed", error=str(e), duration=duration, correlation_id=cid)
+        logger.error("Digest build failed")
         raise
 
 
@@ -170,7 +169,7 @@ def build_digest_task(self):
 def send_notification_task(self, notification_type: str, game_data: dict):
     """Send notification (email + ntfy) for game events."""
     cid = set_correlation_id()
-    logger.info("Sending notification", notification_type=notification_type, game=game_data.get("title"), correlation_id=cid)
+    logger.info("Sending notification", game=game_data.get("title"))
     
     try:
         from app.services import notifier
@@ -182,13 +181,13 @@ def send_notification_task(self, notification_type: str, game_data: dict):
         elif notification_type == "reminder":
             notifier.notify_reminder(game_data)
         else:
-            logger.warning("Unknown notification type", notification_type=notification_type, correlation_id=cid)
+            logger.warning("Unknown notification type")
             return {"status": "skipped", "reason": "unknown_type"}
         
-        logger.info("Notification sent", notification_type=notification_type, correlation_id=cid)
+        logger.info("Notification sent")
         return {"status": "success", "notification_type": notification_type}
     except Exception as e:
-        logger.error("Notification failed", notification_type=notification_type, error=str(e), correlation_id=cid)
+        logger.error("Notification failed")
         raise
 
 
@@ -196,7 +195,7 @@ def send_notification_task(self, notification_type: str, game_data: dict):
 def run_full_sync():
     """Run all sync tasks in sequence (for manual trigger)."""
     cid = set_correlation_id()
-    logger.info("Starting full sync", correlation_id=cid)
+    logger.info("Starting full sync")
     
     results = {}
     
@@ -206,7 +205,7 @@ def run_full_sync():
         results["games"] = result.get()
     except Exception as e:
         results["games"] = {"status": "failed", "error": str(e)}
-        logger.error("Games sync failed in full sync", error=str(e), correlation_id=cid)
+        logger.error("Games sync failed in full sync")
     
     # Run dev sync
     try:
@@ -214,7 +213,7 @@ def run_full_sync():
         results["dev"] = result.get()
     except Exception as e:
         results["dev"] = {"status": "failed", "error": str(e)}
-        logger.error("Dev sync failed in full sync", error=str(e), correlation_id=cid)
+        logger.error("Dev sync failed in full sync")
     
     # Run digest build
     try:
@@ -222,9 +221,9 @@ def run_full_sync():
         results["digest"] = result.get()
     except Exception as e:
         results["digest"] = {"status": "failed", "error": str(e)}
-        logger.error("Digest build failed in full sync", error=str(e), correlation_id=cid)
+        logger.error("Digest build failed in full sync")
     
-    logger.info("Full sync completed", results=results, correlation_id=cid)
+    logger.info("Full sync completed", results=results)
     return results
 
 
