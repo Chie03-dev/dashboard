@@ -22,13 +22,24 @@ def _get_tenant_id():
 
 
 @router.get("/games")
-def list_games(tenant_id: str = Depends(get_current_tenant)):
+def list_games(
+    tenant_id: str = Depends(get_current_tenant),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
     conn = get_conn()
     try:
-        rows = [dict(r) for r in conn.execute(
-            f"SELECT * FROM games WHERE tenant_id = {PH} ORDER BY created_at DESC",
-            (tenant_id,),
-        ).fetchall()]
+        # Get total count for pagination
+    count_rows = [dict(r) for r in conn.execute(
+        f"SELECT COUNT(*) as count FROM games WHERE tenant_id = {PH}",
+        (tenant_id,),
+    ).fetchone()]
+    total = count_rows[0]["count"] if count_rows else 0
+
+    rows = [dict(r) for r in conn.execute(
+        f"SELECT * FROM games WHERE tenant_id = {PH} ORDER BY created_at DESC LIMIT {PH} OFFSET {PH}",
+        (tenant_id, limit, offset),
+    ).fetchall()]
     finally:
         conn.close()
     return rows
