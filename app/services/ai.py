@@ -2,7 +2,6 @@ import hashlib
 import json
 import logging
 from datetime import date
-from typing import Optional
 
 from openai import OpenAI
 
@@ -35,7 +34,7 @@ def _get_tenant_id(conn):
                 if result and result[0]:
                     return result[0]
     except Exception:
-        pass
+        logger.exception("Failed to get tenant ID from token")
     from app.config import DEFAULT_TENANT_ID
     return DEFAULT_TENANT_ID
 
@@ -91,7 +90,7 @@ def _semantic_cache_key(prompt: str) -> str:
     return hashlib.sha256(content.encode()).hexdigest()[:16]
 
 
-def _get_semantic_cache(prompt: str) -> Optional[str]:
+def _get_semantic_cache(prompt: str) -> str | None:
     """Check semantic cache for similar prompts."""
     cache_k = cache_key("llm_semantic", _semantic_cache_key(prompt))
     return get(cache_k)
@@ -130,7 +129,7 @@ def _fallback(games, dev):
     return "\n".join(lines)
 
 
-def _call_llm_with_fallback(prompt: str, estimated_tokens: int) -> Optional[str]:
+def _call_llm_with_fallback(prompt: str, estimated_tokens: int) -> str | None:
     """Call LLM with model fallback chain."""
     for model in LLM_MODEL_FALLBACK_CHAIN:
         try:
@@ -146,8 +145,8 @@ def _call_llm_with_fallback(prompt: str, estimated_tokens: int) -> Optional[str]
                 _record_token_usage(_get_tenant_id(get_conn()), usage.total_tokens)
             logger.info("LLM call successful with model: %s", model)
             return text
-        except Exception as e:
-            logger.warning("LLM model %s failed: %s", model, e)
+        except Exception:
+            logger.warning("LLM model %s failed: %s", model)
             continue
     return None
 

@@ -18,8 +18,8 @@ def fetch_hn():
                 out.extend(result.items[:HN_LIMIT])
             if result.status == FetchStatus.FAILED:
                 logger.warning("HackerNews fetcher failed: %s", result.error)
-        except Exception as e:
-            logger.warning("HackerNews fetcher error: %s", e)
+        except Exception:
+            logger.warning("HackerNews fetcher error")
     return out
 
 
@@ -54,7 +54,7 @@ def _get_tenant_id(conn):
                 if result and result[0]:
                     return result[0]
     except Exception:
-        pass
+        logger.exception("Failed to get tenant ID from token")
     from app.config import DEFAULT_TENANT_ID
     return DEFAULT_TENANT_ID
 

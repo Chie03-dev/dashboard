@@ -53,8 +53,8 @@ def retry_with_backoff(func, *args, max_retries=3, base_delay=2.0, max_delay=60.
     for attempt in range(max_retries):
         try:
             return func(*args, **kwargs)
-        except Exception as e:
-            last_exception = e
+        except Exception:
+            logger.exception("Function failed")
             if attempt < max_retries - 1:
                 delay = min(base_delay * (2**attempt), max_delay)
                 logger.warning(
@@ -92,7 +92,7 @@ def run_sync_games():
         SYNC_SUCCESS.labels(job="games").inc()
         logger.info("Games sync completed", duration=duration, item_count=len(items))
         return True
-    except Exception as e:
+    except Exception:
         duration = time.perf_counter() - start
         SYNC_DURATION.labels(job="games").observe(duration)
         SYNC_FAILURE.labels(job="games", error=type(e).__name__).inc()
@@ -116,7 +116,7 @@ def run_sync_dev():
         SYNC_SUCCESS.labels(job="dev").inc()
         logger.info("Dev feed sync completed", duration=duration, item_count=len(items))
         return True
-    except Exception as e:
+    except Exception:
         duration = time.perf_counter() - start
         SYNC_DURATION.labels(job="dev").observe(duration)
         SYNC_FAILURE.labels(job="dev", error=type(e).__name__).inc()
@@ -140,7 +140,7 @@ def run_build_digest():
         SYNC_SUCCESS.labels(job="digest").inc()
         logger.info("Digest build completed", duration=duration, text_length=len(text))
         return True
-    except Exception as e:
+    except Exception:
         duration = time.perf_counter() - start
         SYNC_DURATION.labels(job="digest").observe(duration)
         SYNC_FAILURE.labels(job="digest", error=type(e).__name__).inc()
@@ -236,7 +236,7 @@ def main():
                 result = queue_celery_task("full")
                 logger.info("Full sync completed via Celery", result=result)
                 return 0
-            except Exception as e:
+            except Exception:
                 logger.error("Full sync via Celery failed", error=str(e))
                 return 1
         
@@ -246,7 +246,7 @@ def main():
                 result = queue_celery_task(args.only)
                 logger.info("Task completed via Celery", result=result)
                 return 0
-            except Exception as e:
+            except Exception:
                 logger.error("Celery task failed", error=str(e))
                 return 1
         

@@ -22,6 +22,6 @@ def fetch_weather(lat=40.7128, lon=-74.0060):
                     out = result.items[0]
             if result.status == FetchStatus.FAILED:
                 logger.warning("OpenMeteo fetcher failed: %s", result.error)
-        except Exception as e:
-            logger.warning("OpenMeteo fetcher error: %s", e)
+    except Exception:
+        logger.warning("OpenMeteo fetcher error")
     return out

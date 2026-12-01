@@ -19,8 +19,8 @@ def retry_with_backoff(func: Callable, *args, max_retries: int = 3, base_delay: 
     for attempt in range(max_retries):
         try:
             return func(*args, **kwargs)
-        except Exception as e:
-            last_exception = e
+        except Exception:
+            logger.exception("Function failed")
             if attempt < max_retries - 1:
                 delay = min(base_delay * (2**attempt), max_delay)
                 logger.warning(
@@ -73,8 +73,8 @@ def sync_games_task(self):
         try:
             games_service.sync_games()  # This will handle deduplication
             stored_count = len(all_items)
-        except Exception as e:
-            logger.warning("Failed to store game items: %s", e)
+        except Exception:
+            logger.warning("Failed to store game items")
         
         duration = time.perf_counter() - start
         logger.info("Games sync completed", items_fetched=len(all_items), items_stored=stored_count)
@@ -85,7 +85,7 @@ def sync_games_task(self):
             logger.warning("Dead letter queue has entries", count=dlq_count)
         
         return {"status": "success", "items_fetched": len(all_items), "items_stored": stored_count, "duration": duration, "dead_letter_count": dlq_count}
-    except Exception as e:
+    except Exception:
         duration = time.perf_counter() - start
         logger.error("Games sync failed")
         raise
@@ -134,7 +134,7 @@ def sync_dev_task(self):
             logger.warning("Dead letter queue has entries", count=dlq_count)
         
         return {"status": "success", "items_fetched": len(all_items), "items_stored": stored_count, "duration": duration, "dead_letter_count": dlq_count}
-    except Exception as e:
+    except Exception:
         duration = time.perf_counter() - start
         logger.error("Dev feed sync failed")
         raise
@@ -158,7 +158,7 @@ def build_digest_task(self):
         duration = time.perf_counter() - start
         logger.info("Digest build completed", text_length=len(text))
         return {"status": "success", "text_length": len(text), "duration": duration}
-    except Exception as e:
+    except Exception:
         duration = time.perf_counter() - start
         logger.error("Digest build failed")
         raise
@@ -185,7 +185,7 @@ def send_notification_task(self, notification_type: str, game_data: dict):
         
         logger.info("Notification sent")
         return {"status": "success", "notification_type": notification_type}
-    except Exception as e:
+    except Exception:
         logger.error("Notification failed")
         raise
 

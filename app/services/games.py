@@ -23,8 +23,8 @@ def fetch_all_games():
                 items.extend(result.items)
             if result.status == FetchStatus.FAILED:
                 logger.warning("GamerPower fetcher failed: %s", result.error)
-        except Exception as e:
-            logger.warning("GamerPower fetcher error: %s", e)
+        except Exception:
+            logger.warning("GamerPower fetcher error")
 
     epic_fetcher = fetcher_registry.get("epic")
     if epic_fetcher:
@@ -34,8 +34,8 @@ def fetch_all_games():
                 items.extend(result.items)
             if result.status == FetchStatus.FAILED:
                 logger.warning("Epic fetcher failed: %s", result.error)
-        except Exception as e:
-            logger.warning("Epic fetcher error: %s", e)
+        except Exception:
+            logger.warning("Epic fetcher error")
 
     return items
 
@@ -50,9 +50,8 @@ def _get_tenant_id(conn):
                 result = cur.fetchone()
                 if result and result[0]:
                     return result[0]
-        # SQLite - use default
     except Exception:
-        pass
+        logger.exception("Failed to get tenant ID from token")
     from app.config import DEFAULT_TENANT_ID
     return DEFAULT_TENANT_ID
 
@@ -90,7 +89,7 @@ def sync_games():
     for g in new_items:
         try:
             notifier.notify_new_game(g)
-        except Exception as e:
+        except Exception:
             logger.error("notify_new_game failed")
         # mark notified
         try:
@@ -101,7 +100,7 @@ def sync_games():
             )
             conn.commit()
             conn.close()
-        except Exception as e:
+        except Exception:
             logger.error("mark notified failed")
 
     # wishlist matches
@@ -133,13 +132,13 @@ def sync_games():
                     )
             conn.commit()
         conn.close()
-    except Exception as e:
+    except Exception:
         logger.error("wishlist matching failed")
 
     # reminders
     try:
         _send_reminders(tenant_id)
-    except Exception as e:
+    except Exception:
         logger.error("reminders failed")
 
     return items

@@ -32,8 +32,8 @@ def _send_email(subject, body):
             if SMTP_USER:
                 s.login(SMTP_USER, SMTP_PASS)
             s.send_message(msg)
-    except Exception as e:
-        logger.error("email send failed", error=str(e))
+    except Exception:
+        logger.error("email send failed")
 
 
 def _ntfy(title, body):
@@ -41,8 +41,8 @@ def _ntfy(title, body):
         return
     try:
         httpx.post(NTFY_URL, content=body, headers={"Title": title}, timeout=10)
-    except Exception as e:
-        logger.error("ntfy push failed", error=str(e))
+    except Exception:
+        logger.error("ntfy push failed")
 
 
 def notify_new_game(game):
