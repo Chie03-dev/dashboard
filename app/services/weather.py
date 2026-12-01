@@ -1,41 +1,27 @@
 import logging
 
-from app.cache import cache_key, get, set
-from app.config import CACHE_TTL_WEATHER
-from app.http_clients import get_openmeteo_client
+from app.fetchers import FetchStatus, fetcher_registry
+from app.fetchers.openmeteo import OpenMeteoFetcher, create_openmeteo_fetcher
 
 logger = logging.getLogger(__name__)
 
-WEATHER_PATH = "/v1/forecast"
-
 
 def fetch_weather(lat=40.7128, lon=-74.0060):
+    """Fetch weather using the fetcher registry."""
     out = {}
-    cache_k = cache_key("weather", f"{lat},{lon}")
-    cached = get(cache_k)
-    if cached is not None:
-        logger.debug("Cache hit for weather")
-        return cached
-    try:
-        client = get_openmeteo_client()
-        r = client.get(
-            WEATHER_PATH,
-            params={
-                "latitude": lat,
-                "longitude": lon,
-                "current": "temperature_2m,weather_code,wind_speed_10m",
-            },
-        )
-        data = r.json() or {}
-        cur = data.get("current") or {}
-        out = {
-            "temperature": cur.get("temperature_2m"),
-            "wind": cur.get("wind_speed_10m"),
-            "code": cur.get("weather_code"),
-            "latitude": lat,
-            "longitude": lon,
-        }
-        set(cache_k, out, CACHE_TTL_WEATHER)
-    except Exception as e:
-        logger.error("weather fetch failed", error=str(e))
+    # Use the default fetcher if coordinates match defaults, otherwise create a new one
+    fetcher = fetcher_registry.get("openmeteo")
+    if fetcher is None or fetcher.config.extra.get("latitude") != lat or fetcher.config.extra.get("longitude") != lon:
+        fetcher = create_openmeteo_fetcher(latitude=lat, longitude=lon)
+
+    if fetcher:
+        try:
+            result = fetcher.fetch_with_retry()
+            if result.status in (FetchStatus.SUCCESS, FetchStatus.SKIPPED, FetchStatus.CACHED):
+                if result.items:
+                    out = result.items[0]
+            if result.status == FetchStatus.FAILED:
+                logger.warning("OpenMeteo fetcher failed: %s", result.error)
+        except Exception as e:
+            logger.warning("OpenMeteo fetcher error: %s", e)
     return out
