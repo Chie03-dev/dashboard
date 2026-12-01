@@ -30,16 +30,16 @@ def list_games(
     conn = get_conn()
     try:
         # Get total count for pagination
-    count_rows = [dict(r) for r in conn.execute(
-        f"SELECT COUNT(*) as count FROM games WHERE tenant_id = {PH}",
-        (tenant_id,),
-    ).fetchone()]
-    total = count_rows[0]["count"] if count_rows else 0
+        count_rows = [dict(r) for r in conn.execute(
+            f"SELECT COUNT(*) as count FROM games WHERE tenant_id = {PH}",
+            (tenant_id,),
+        ).fetchone()]
+        total = count_rows[0]["count"] if count_rows else 0
 
-    rows = [dict(r) for r in conn.execute(
-        f"SELECT * FROM games WHERE tenant_id = {PH} ORDER BY created_at DESC LIMIT {PH} OFFSET {PH}",
-        (tenant_id, limit, offset),
-    ).fetchall()]
+        rows = [dict(r) for r in conn.execute(
+            f"SELECT * FROM games WHERE tenant_id = {PH} ORDER BY created_at DESC LIMIT {PH} OFFSET {PH}",
+            (tenant_id, limit, offset),
+        ).fetchall()]
     finally:
         conn.close()
     return rows
