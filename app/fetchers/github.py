@@ -11,15 +11,15 @@ logger = get_logger(__name__)
 
 class GitHubFetcher(BaseFetcher):
     """Fetcher for GitHub notifications."""
-    
+
     def __init__(self, config: FetcherConfig):
         super().__init__(config)
         self.path = "/notifications"
-    
+
     def fetch(self) -> FetchResult:
         start = datetime.now()
         cache_k = self.get_cache_key("data")
-        
+
         # Check cache first
         cached = get(cache_k)
         if cached is not None:
@@ -28,13 +28,13 @@ class GitHubFetcher(BaseFetcher):
                 items=cached,
                 cached=True,
             )
-        
+
         if not self.config.extra.get("github_token"):
             return FetchResult(
                 status=FetchStatus.SKIPPED,
                 error="GITHUB_TOKEN not configured",
             )
-        
+
         try:
             response = self.client.get(
                 self.path,
@@ -44,7 +44,7 @@ class GitHubFetcher(BaseFetcher):
                 },
             )
             data = response.json() or []
-            
+
             items = []
             for n in data:
                 try:
@@ -53,10 +53,10 @@ class GitHubFetcher(BaseFetcher):
                         items.append(parsed)
                 except Exception as e:
                     logger.warning("GitHub item parse error: %s", e)
-            
+
             # Cache results
             set(cache_k, items, self.config.cache_ttl)
-            
+
             duration_ms = (datetime.now() - start).total_seconds() * 1000
             return FetchResult(
                 status=FetchStatus.SUCCESS,
@@ -71,7 +71,7 @@ class GitHubFetcher(BaseFetcher):
                 error=str(e),
                 duration_ms=duration_ms,
             )
-    
+
     def parse_item(self, n: Any) -> dict | None:
         if not isinstance(n, dict):
             return None

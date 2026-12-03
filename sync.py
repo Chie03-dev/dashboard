@@ -35,6 +35,7 @@ try:
         sync_dev_task,
         sync_games_task,
     )
+
     CELERY_AVAILABLE = True
 except ImportError:
     CELERY_AVAILABLE = False
@@ -53,7 +54,7 @@ def retry_with_backoff(func, *args, max_retries=3, base_delay=2.0, max_delay=60.
     for attempt in range(max_retries):
         try:
             return func(*args, **kwargs)
-        except Exception:
+        except Exception as e:
             logger.exception("Function failed")
             if attempt < max_retries - 1:
                 delay = min(base_delay * (2**attempt), max_delay)
@@ -92,7 +93,7 @@ def run_sync_games():
         SYNC_SUCCESS.labels(job="games").inc()
         logger.info("Games sync completed", duration=duration, item_count=len(items))
         return True
-    except Exception:
+    except Exception as e:
         duration = time.perf_counter() - start
         SYNC_DURATION.labels(job="games").observe(duration)
         SYNC_FAILURE.labels(job="games", error=type(e).__name__).inc()
@@ -116,7 +117,7 @@ def run_sync_dev():
         SYNC_SUCCESS.labels(job="dev").inc()
         logger.info("Dev feed sync completed", duration=duration, item_count=len(items))
         return True
-    except Exception:
+    except Exception as e:
         duration = time.perf_counter() - start
         SYNC_DURATION.labels(job="dev").observe(duration)
         SYNC_FAILURE.labels(job="dev", error=type(e).__name__).inc()
@@ -140,7 +141,7 @@ def run_build_digest():
         SYNC_SUCCESS.labels(job="digest").inc()
         logger.info("Digest build completed", duration=duration, text_length=len(text))
         return True
-    except Exception:
+    except Exception as e:
         duration = time.perf_counter() - start
         SYNC_DURATION.labels(job="digest").observe(duration)
         SYNC_FAILURE.labels(job="digest", error=type(e).__name__).inc()
@@ -152,24 +153,24 @@ def queue_celery_task(task_name: str, *args, **kwargs):
     """Queue a Celery task and wait for result."""
     if not CELERY_AVAILABLE:
         raise RuntimeError("Celery not available. Install celery or run in standalone mode.")
-    
+
     task_map = {
         "games": sync_games_task,
         "dev": sync_dev_task,
         "digest": build_digest_task,
         "full": run_full_sync,
     }
-    
+
     if task_name not in task_map:
         raise ValueError(f"Unknown task: {task_name}")
-    
+
     task = task_map[task_name]
     logger.info("Queueing Celery task", task=task_name)
-    
+
     # Apply async and wait for result
     result = task.apply_async(args=args, kwargs=kwargs)
     logger.info("Task queued", task_id=result.id, task=task_name)
-    
+
     # Wait for result with timeout
     try:
         return result.get(timeout=300)  # 5 minute timeout
@@ -229,27 +230,27 @@ def main():
         if not CELERY_AVAILABLE:
             logger.error("Celery not available. Install celery or run without --celery flag.")
             return 1
-        
+
         if args.full_sync:
             logger.info("Queueing full sync via Celery")
             try:
                 result = queue_celery_task("full")
                 logger.info("Full sync completed via Celery", result=result)
                 return 0
-            except Exception:
+            except Exception as e:
                 logger.error("Full sync via Celery failed", error=str(e))
                 return 1
-        
+
         if args.only:
             logger.info("Queueing task via Celery", task=args.only)
             try:
                 result = queue_celery_task(args.only)
                 logger.info("Task completed via Celery", result=result)
                 return 0
-            except Exception:
+            except Exception as e:
                 logger.error("Celery task failed", error=str(e))
                 return 1
-        
+
         # Default: queue all tasks
         logger.info("Queueing all tasks via Celery")
         try:

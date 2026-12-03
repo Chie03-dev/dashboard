@@ -10,15 +10,15 @@ logger = get_logger(__name__)
 
 class GOGFetcher(BaseFetcher):
     """Fetcher for GOG free games."""
-    
+
     def __init__(self, config: FetcherConfig):
         super().__init__(config)
         self.path = "/products"
-    
+
     def fetch(self) -> FetchResult:
         start = datetime.now()
         cache_k = self.get_cache_key("data")
-        
+
         cached = get(cache_k)
         if cached is not None:
             return FetchResult(
@@ -26,7 +26,7 @@ class GOGFetcher(BaseFetcher):
                 items=cached,
                 cached=True,
             )
-        
+
         try:
             headers = self._get_conditional_headers()
             response = self.client.get(
@@ -41,7 +41,7 @@ class GOGFetcher(BaseFetcher):
                     "priceMax": 0,  # Free games only
                 },
             )
-            
+
             if response.status_code == 304:
                 logger.info("GOG content not modified (304)")
                 return FetchResult(
@@ -49,10 +49,10 @@ class GOGFetcher(BaseFetcher):
                     items=[],
                     duration_ms=(datetime.now() - start).total_seconds() * 1000,
                 )
-            
+
             self._update_conditional_state(response)
             data = response.json()
-            
+
             items = []
             for product in data.get("products", []):
                 try:
@@ -61,9 +61,9 @@ class GOGFetcher(BaseFetcher):
                         items.append(parsed)
                 except Exception as e:
                     logger.warning("GOG item parse error: %s", e)
-            
+
             set(cache_k, items, self.config.cache_ttl)
-            
+
             duration_ms = (datetime.now() - start).total_seconds() * 1000
             return FetchResult(
                 status=FetchStatus.SUCCESS,
@@ -78,17 +78,17 @@ class GOGFetcher(BaseFetcher):
                 error=str(e),
                 duration_ms=duration_ms,
             )
-    
+
     def parse_item(self, product: Any) -> dict | None:
         if not isinstance(product, dict):
             return None
-        
+
         # Check if free
         price = product.get("price", {})
         amount = price.get("amount", 0)
         if amount != 0:
             return None
-        
+
         slug = product.get("slug", "")
         return {
             "source": "gog",

@@ -13,7 +13,11 @@ def fetch_deals(limit=12):
     if cheapshark_fetcher:
         try:
             result = cheapshark_fetcher.fetch_with_retry()
-            if result.status in (FetchStatus.SUCCESS, FetchStatus.SKIPPED, FetchStatus.CACHED):
+            if result.status in (
+                FetchStatus.SUCCESS,
+                FetchStatus.SKIPPED,
+                FetchStatus.CACHED,
+            ):
                 out.extend(result.items[:limit])
             if result.status == FetchStatus.FAILED:
                 logger.warning("CheapShark fetcher failed: %s", result.error)

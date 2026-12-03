@@ -116,10 +116,13 @@ def register(user_data: UserCreate):
                 raise HTTPException(status_code=400, detail="Tenant slug already exists")
         else:
             # Use default tenant
-            cur.execute(f"SELECT id FROM tenants WHERE slug = {PH} LIMIT 1", ('default',))
+            cur.execute(f"SELECT id FROM tenants WHERE slug = {PH} LIMIT 1", ("default",))
             row = cur.fetchone()
             if not row:
-                cur.execute(f"INSERT INTO tenants (name, slug) VALUES ({PH}, {PH}) RETURNING id", ('Default', 'default'))
+                cur.execute(
+                    f"INSERT INTO tenants (name, slug) VALUES ({PH}, {PH}) RETURNING id",
+                    ("Default", "default"),
+                )
                 tenant_id = cur.fetchone()[0]
             else:
                 tenant_id = row[0]
@@ -203,7 +206,13 @@ def create_tenant(tenant_data: TenantCreate, user: dict = Depends(get_current_us
         except Exception:
             logger.exception("Failed to create tenant")
             raise HTTPException(status_code=400, detail="Tenant slug already exists")
-    return TenantResponse(id=str(t[0]), name=t[1], slug=t[2], settings=_parse_settings(t[3]), created_at=str(t[4]))
+    return TenantResponse(
+        id=str(t[0]),
+        name=t[1],
+        slug=t[2],
+        settings=_parse_settings(t[3]),
+        created_at=str(t[4]),
+    )
 
 
 @router.get("/tenants", response_model=list[TenantResponse])
@@ -215,7 +224,16 @@ def list_tenants(user: dict = Depends(get_current_user)):
         cur = conn.cursor()
         cur.execute("SELECT id, name, slug, settings, created_at FROM tenants ORDER BY created_at DESC")
         tenants = cur.fetchall()
-    return [TenantResponse(id=str(t[0]), name=t[1], slug=t[2], settings=_parse_settings(t[3]), created_at=str(t[4])) for t in tenants]
+    return [
+        TenantResponse(
+            id=str(t[0]),
+            name=t[1],
+            slug=t[2],
+            settings=_parse_settings(t[3]),
+            created_at=str(t[4]),
+        )
+        for t in tenants
+    ]
 
 
 @router.get("/tenants/{tenant_id}", response_model=TenantResponse)
@@ -225,11 +243,20 @@ def get_tenant(tenant_id: str, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="Forbidden")
     with get_conn() as conn:
         cur = conn.cursor()
-        cur.execute(f"SELECT id, name, slug, settings, created_at FROM tenants WHERE id = {PH}", (tenant_id,))
+        cur.execute(
+            f"SELECT id, name, slug, settings, created_at FROM tenants WHERE id = {PH}",
+            (tenant_id,),
+        )
         t = cur.fetchone()
     if not t:
         raise HTTPException(status_code=404, detail="Tenant not found")
-    return TenantResponse(id=str(t[0]), name=t[1], slug=t[2], settings=_parse_settings(t[3]), created_at=str(t[4]))
+    return TenantResponse(
+        id=str(t[0]),
+        name=t[1],
+        slug=t[2],
+        settings=_parse_settings(t[3]),
+        created_at=str(t[4]),
+    )
 
 
 @router.put("/tenants/{tenant_id}", response_model=TenantResponse)
@@ -247,4 +274,10 @@ def update_tenant(tenant_id: str, name: str, settings: dict, user: dict = Depend
         conn.commit()
     if not t:
         raise HTTPException(status_code=404, detail="Tenant not found")
-    return TenantResponse(id=str(t[0]), name=t[1], slug=t[2], settings=_parse_settings(t[3]), created_at=str(t[4]))
+    return TenantResponse(
+        id=str(t[0]),
+        name=t[1],
+        slug=t[2],
+        settings=_parse_settings(t[3]),
+        created_at=str(t[4]),
+    )

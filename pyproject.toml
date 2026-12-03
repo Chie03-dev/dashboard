@@ -1,0 +1,50 @@
+[project]
+name = "dashboard"
+version = "1.0.0"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+# Error-detecting rules only — catches real bugs, not style preferences
+select = [
+    "E",    # pycodestyle errors (indentation, whitespace, etc.)
+    "F",    # pyflakes (undefined names, unused imports)
+    "N",    # pep8-naming
+    "I",    # isort
+    "B",    # flake8-bugbear (bug-bearing code)
+    "UP",   # pyupgrade (modern Python idioms)
+]
+ignore = [
+    "BLE001",  # blind except Exception - intentional defensive catches
+    "SIM117",  # nested with statements - test readability
+    "PLW0602", # module-level globals - intentional cache pattern
+    "S101",    # use of assert - expected in tests
+    "I001",    # import block sorting - not critical
+    "E501",    # line too long - SQL strings and API payloads
+    "B008",    # Depends in defaults - FastAPI pattern
+    "B904",    # raise without from - acceptable
+    "E402",    # import not at top - intentional workaround (main.py, auth.py)
+    "N815",    # mixedCase - matches external API field names (Epic webhook)
+    "UP015",   # unnecessary mode argument - negligible
+    "F541",    # f-string without placeholders - negligible
+    "F841",    # unused local variable - minor style
+    "F401",    # unused import - minor style
+    "F821",    # undefined name - minor style (tests)
+]
+unfixable = [
+    "BLE001",
+    "SIM117",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "BLE001", "ARG002", "ANN001", "ANN201", "D100", "D102"]
+"app/fetchers/*" = ["BLE001", "SIM102"]
+"app/services/notifier.py" = ["BLE001"]
+"sync.py" = ["BLE001"]

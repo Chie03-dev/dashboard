@@ -28,7 +28,12 @@ def test_llm(payload: LLMTestIn):
     base_url, api_key, model = _resolve_llm(payload.base_url, payload.api_key, payload.model)
     prompt = (payload.prompt or "Reply with OK.").strip() or "Reply with OK."
     if not api_key:
-        return {"ok": False, "latency_ms": 0, "model": model, "error": "API key is required (set in settings or server env)."}
+        return {
+            "ok": False,
+            "latency_ms": 0,
+            "model": model,
+            "error": "API key is required (set in settings or server env).",
+        }
     start = time.perf_counter()
     try:
         from openai import OpenAI

@@ -26,18 +26,10 @@ from app.config import (
 )
 
 # Prometheus metrics for Celery
-CELERY_TASKS_TOTAL = Counter(
-    "celery_tasks_total", "Total Celery tasks", ["task", "status"]
-)
-CELERY_TASK_DURATION = Histogram(
-    "celery_task_duration_seconds", "Celery task duration", ["task"]
-)
-CELERY_WORKER_COUNT = Gauge(
-    "celery_workers", "Number of Celery workers"
-)
-CELERY_QUEUE_LENGTH = Gauge(
-    "celery_queue_length", "Celery queue length", ["queue"]
-)
+CELERY_TASKS_TOTAL = Counter("celery_tasks_total", "Total Celery tasks", ["task", "status"])
+CELERY_TASK_DURATION = Histogram("celery_task_duration_seconds", "Celery task duration", ["task"])
+CELERY_WORKER_COUNT = Gauge("celery_workers", "Number of Celery workers")
+CELERY_QUEUE_LENGTH = Gauge("celery_queue_length", "Celery queue length", ["queue"])
 
 celery_app = Celery("dashboard")
 
@@ -91,12 +83,23 @@ _task_start_times = {}
 @task_prerun.connect
 def task_prerun_handler(sender=None, task_id=None, task=None, args=None, kwargs=None, **kw):
     import time
+
     _task_start_times[task_id] = time.perf_counter()
 
 
 @task_postrun.connect
-def task_postrun_handler(sender=None, task_id=None, task=None, args=None, kwargs=None, retval=None, state=None, **kw):
+def task_postrun_handler(
+    sender=None,
+    task_id=None,
+    task=None,
+    args=None,
+    kwargs=None,
+    retval=None,
+    state=None,
+    **kw,
+):
     import time
+
     if task_id in _task_start_times:
         duration = time.perf_counter() - _task_start_times.pop(task_id)
         CELERY_TASK_DURATION.labels(task=task.name).observe(duration)

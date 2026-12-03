@@ -11,16 +11,16 @@ logger = get_logger(__name__)
 
 class HackerNewsFetcher(BaseFetcher):
     """Fetcher for HackerNews top stories."""
-    
+
     def __init__(self, config: FetcherConfig):
         super().__init__(config)
         self.top_path = "/v0/topstories.json"
         self.item_path = "/v0/item/{}.json"
-    
+
     def fetch(self) -> FetchResult:
         start = datetime.now()
         cache_k = self.get_cache_key("data")
-        
+
         # Check cache first
         cached = get(cache_k)
         if cached is not None:
@@ -29,13 +29,13 @@ class HackerNewsFetcher(BaseFetcher):
                 items=cached,
                 cached=True,
             )
-        
+
         try:
             response = self.client.get(self.top_path)
             ids = response.json() or []
-            
+
             items = []
-            for sid in ids[:self.config.extra.get("limit", HN_LIMIT)]:
+            for sid in ids[: self.config.extra.get("limit", HN_LIMIT)]:
                 try:
                     ir = self.client.get(self.item_path.format(sid))
                     item = ir.json() or {}
@@ -46,10 +46,10 @@ class HackerNewsFetcher(BaseFetcher):
                         items.append(parsed)
                 except Exception as e:
                     logger.warning("HN item %s failed: %s", sid, e)
-            
+
             # Cache results
             set(cache_k, items, self.config.cache_ttl)
-            
+
             duration_ms = (datetime.now() - start).total_seconds() * 1000
             return FetchResult(
                 status=FetchStatus.SUCCESS,
@@ -64,7 +64,7 @@ class HackerNewsFetcher(BaseFetcher):
                 error=str(e),
                 duration_ms=duration_ms,
             )
-    
+
     def parse_item(self, item: Any) -> dict | None:
         if not isinstance(item, dict):
             return None

@@ -10,18 +10,18 @@ logger = get_logger(__name__)
 
 class OpenMeteoFetcher(BaseFetcher):
     """Fetcher for Open-Meteo weather."""
-    
+
     def __init__(self, config: FetcherConfig):
         super().__init__(config)
         self.path = "/v1/forecast"
-    
+
     def fetch(self) -> FetchResult:
         start = datetime.now()
-        
+
         lat = self.config.extra.get("latitude", 40.7128)
         lon = self.config.extra.get("longitude", -74.0060)
         cache_k = self.get_cache_key(f"weather_{lat}_{lon}")
-        
+
         # Check cache first
         cached = get(cache_k)
         if cached is not None:
@@ -30,7 +30,7 @@ class OpenMeteoFetcher(BaseFetcher):
                 items=[cached],
                 cached=True,
             )
-        
+
         try:
             response = self.client.get(
                 self.path,
@@ -42,7 +42,7 @@ class OpenMeteoFetcher(BaseFetcher):
             )
             data = response.json() or {}
             cur = data.get("current") or {}
-            
+
             item = {
                 "temperature": cur.get("temperature_2m"),
                 "wind": cur.get("wind_speed_10m"),
@@ -50,10 +50,10 @@ class OpenMeteoFetcher(BaseFetcher):
                 "latitude": lat,
                 "longitude": lon,
             }
-            
+
             # Cache results
             set(cache_k, item, self.config.cache_ttl)
-            
+
             duration_ms = (datetime.now() - start).total_seconds() * 1000
             return FetchResult(
                 status=FetchStatus.SUCCESS,
@@ -68,7 +68,7 @@ class OpenMeteoFetcher(BaseFetcher):
                 error=str(e),
                 duration_ms=duration_ms,
             )
-    
+
     def parse_item(self, item: Any) -> dict | None:
         return item
 

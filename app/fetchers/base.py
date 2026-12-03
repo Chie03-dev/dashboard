@@ -53,6 +53,7 @@ class FetcherConfig:
 @dataclass
 class DeadLetterEntry:
     """Entry in the dead letter queue for failed fetches."""
+
     fetcher_name: str
     error: str
     timestamp: datetime
@@ -91,7 +92,11 @@ class DeadLetterQueue:
                     )
                     for e in data
                 ]
-                logger.info("Loaded %d dead letter queue entries from %s", len(self._queue), self.persist_path)
+                logger.info(
+                    "Loaded %d dead letter queue entries from %s",
+                    len(self._queue),
+                    self.persist_path,
+                )
         except Exception as e:
             logger.warning("Failed to load dead letter queue: %s", e)
 
@@ -156,7 +161,7 @@ dead_letter_queue = DeadLetterQueue(max_size=500, persist_path=".cache/dead_lett
 
 class BaseFetcher(ABC):
     """Base class for all data fetchers."""
-    
+
     def __init__(self, config: FetcherConfig):
         self.config = config
         self.client = RateLimitedClient(
@@ -171,7 +176,7 @@ class BaseFetcher(ABC):
         )
         self._etag: str | None = None
         self._last_modified: str | None = None
-    
+
     def _get_conditional_headers(self) -> dict:
         """Get headers for conditional requests (ETag/If-Modified-Since)."""
         headers = {}
@@ -180,7 +185,7 @@ class BaseFetcher(ABC):
         if self._last_modified:
             headers["If-Modified-Since"] = self._last_modified
         return headers
-    
+
     def _update_conditional_state(self, response):
         """Update ETag and Last-Modified from response headers."""
         etag = response.headers.get("ETag") or response.headers.get("etag")
@@ -189,45 +194,45 @@ class BaseFetcher(ABC):
             self._etag = etag
         if last_modified:
             self._last_modified = last_modified
-    
+
     @abstractmethod
     def fetch(self) -> FetchResult:
         """Fetch data from source. Must be implemented by subclasses."""
-    
+
     @abstractmethod
     def parse_item(self, raw_item: Any) -> dict | None:
         """Parse raw item into standardized format."""
-    
+
     def get_cache_key(self, suffix: str = "") -> str:
         return cache_key("fetcher", self.config.name, suffix)
-    
+
     def get_etag(self) -> str | None:
         return self._etag
-    
+
     def get_last_modified(self) -> str | None:
         return self._last_modified
-    
+
     def set_etag(self, etag: str | None):
         self._etag = etag
-    
+
     def set_last_modified(self, lm: str | None):
         self._last_modified = lm
-    
+
     def compute_content_hash(self, items: list[dict]) -> str:
         content = json.dumps(items, sort_keys=True, default=str)
         return hashlib.sha256(content.encode()).hexdigest()[:16]
-    
+
     def is_content_changed(self, new_hash: str) -> bool:
         cache_k = self.get_cache_key("content_hash")
         cached_hash = get(cache_k)
         if cached_hash is None:
             return True
         return cached_hash != new_hash
-    
+
     def store_content_hash(self, hash_val: str):
         cache_k = self.get_cache_key("content_hash")
         set(cache_k, hash_val, self.config.cache_ttl)
-    
+
     def fetch_with_retry(self) -> FetchResult:
         """Fetch with retry logic and dead letter queue integration."""
         last_error = None
@@ -259,11 +264,13 @@ class BaseFetcher(ABC):
                 )
                 if attempt < self.config.retry_count:
                     import time
+
                     delay = self.config.retry_base_delay * (2 ** (attempt - 1))
                     time.sleep(min(delay, 60))
-        
+
         # All retries failed - add to dead letter queue
         from app.fetchers.base import DeadLetterEntry, dead_letter_queue
+
         entry = DeadLetterEntry(
             fetcher_name=self.config.name,
             error=str(last_error),
@@ -273,23 +280,23 @@ class BaseFetcher(ABC):
             payload={"error": str(last_error)},
         )
         dead_letter_queue.add(entry)
-        
+
         return FetchResult(
             status=FetchStatus.FAILED,
             error=str(last_error),
         )
-    
+
     def close(self):
         self.client.close()
 
 
 class FetcherRegistry:
     """Registry for managing fetcher plugins."""
-    
+
     def __init__(self):
         self._fetchers: dict[str, BaseFetcher] = {}
         self._configs: dict[str, FetcherConfig] = {}
-    
+
     def register(self, fetcher_class: type[BaseFetcher], config: FetcherConfig):
         """Register a fetcher class with its configuration."""
         if not config.enabled:
@@ -299,19 +306,19 @@ class FetcherRegistry:
         fetcher = fetcher_class(config)
         self._fetchers[config.name] = fetcher
         logger.info("Registered fetcher: %s", config.name)
-    
+
     def get(self, name: str) -> BaseFetcher | None:
         return self._fetchers.get(name)
-    
+
     def get_all(self) -> list[BaseFetcher]:
         return list(self._fetchers.values())
-    
+
     def get_enabled(self) -> list[BaseFetcher]:
         return [f for f in self._fetchers.values() if f.config.enabled]
-    
+
     def get_config(self, name: str) -> FetcherConfig | None:
         return self._configs.get(name)
-    
+
     def run_all(self) -> dict[str, FetchResult]:
         """Run all enabled fetchers with retry logic and return results."""
         results = {}
@@ -327,7 +334,7 @@ class FetcherRegistry:
                     error=str(e),
                 )
         return results
-    
+
     def close_all(self):
         for fetcher in self._fetchers.values():
             fetcher.close()

@@ -26,7 +26,7 @@ def _client():
 def _check_token_budget(tenant_id: str, estimated_tokens: int) -> bool:
     """Check if tenant has enough token budget remaining for the month."""
     from datetime import datetime
-    
+
     conn = get_conn()
     try:
         # Get current month's token usage
@@ -36,7 +36,7 @@ def _check_token_budget(tenant_id: str, estimated_tokens: int) -> bool:
             (tenant_id, month_start),
         ).fetchone()
         current_usage = row[0] if row else 0
-        
+
         if current_usage + estimated_tokens > LLM_TOKEN_BUDGET_PER_TENANT:
             logger.warning(
                 "Token budget exceeded for tenant %s: %d/%d",
@@ -53,7 +53,7 @@ def _check_token_budget(tenant_id: str, estimated_tokens: int) -> bool:
 def _record_token_usage(tenant_id: str, tokens_used: int):
     """Record token usage for budget tracking."""
     from datetime import datetime
-    
+
     conn = get_conn()
     try:
         month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
@@ -89,14 +89,20 @@ def _set_semantic_cache(prompt: str, response: str):
 def _gather_context(tenant_id: str):
     conn = get_conn()
     try:
-        games = [dict(r) for r in conn.execute(
-            "SELECT title, platform, end_date FROM games WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 30",
-            (tenant_id,),
-        ).fetchall()]
-        dev = [dict(r) for r in conn.execute(
-            "SELECT title, source FROM dev_items WHERE tenant_id = ? ORDER BY fetched_at DESC LIMIT 30",
-            (tenant_id,),
-        ).fetchall()]
+        games = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT title, platform, end_date FROM games WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 30",
+                (tenant_id,),
+            ).fetchall()
+        ]
+        dev = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT title, source FROM dev_items WHERE tenant_id = ? ORDER BY fetched_at DESC LIMIT 30",
+                (tenant_id,),
+            ).fetchall()
+        ]
     finally:
         conn.close()
     return games, dev
@@ -124,7 +130,7 @@ def _call_llm_with_fallback(prompt: str, estimated_tokens: int) -> str | None:
                 timeout=60,
             )
             text = resp.choices[0].message.content
-            usage = getattr(resp, 'usage', None)
+            usage = getattr(resp, "usage", None)
             if usage:
                 _record_token_usage(_get_tenant_id(get_conn()), usage.total_tokens)
             logger.info("LLM call successful with model: %s", model)
@@ -151,7 +157,7 @@ def build_digest():
 
     games, dev = _gather_context(tenant_id)
     text = None
-    
+
     if LLM_API_KEY:
         # Check token budget
         estimated_tokens = 500  # rough estimate for digest
@@ -173,7 +179,7 @@ def build_digest():
                     _set_semantic_cache(prompt, text)
         else:
             logger.warning("Token budget exceeded for tenant %s", tenant_id)
-    
+
     if not text:
         text = _fallback(games, dev)
 
@@ -209,7 +215,10 @@ def get_digest():
 
     conn = get_conn()
     try:
-        row = conn.execute("SELECT text FROM digests WHERE tenant_id = ? AND date = ?", (tenant_id, today)).fetchone()
+        row = conn.execute(
+            "SELECT text FROM digests WHERE tenant_id = ? AND date = ?",
+            (tenant_id, today),
+        ).fetchone()
         if row:
             text = row["text"]
             set(cache_k, text, CACHE_TTL_DIGEST)

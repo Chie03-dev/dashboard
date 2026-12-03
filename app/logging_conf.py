@@ -20,13 +20,37 @@ class JSONFormatter(logging.Formatter):
             log_obj["correlation_id"] = correlation_id
         if record.exc_info:
             log_obj["exception"] = self.formatException(record.exc_info)
-        extra = {k: v for k, v in record.__dict__.items() if k not in (
-            "name", "msg", "args", "created", "filename", "funcName",
-            "levelname", "levelno", "lineno", "module", "msecs",
-            "message", "msg", "name", "pathname", "process",
-            "processName", "relativeCreated", "thread", "threadName",
-            "exc_info", "exc_text", "stack_info", "getMessage"
-        )}
+        extra = {
+            k: v
+            for k, v in record.__dict__.items()
+            if k
+            not in (
+                "name",
+                "msg",
+                "args",
+                "created",
+                "filename",
+                "funcName",
+                "levelname",
+                "levelno",
+                "lineno",
+                "module",
+                "msecs",
+                "message",
+                "msg",
+                "name",
+                "pathname",
+                "process",
+                "processName",
+                "relativeCreated",
+                "thread",
+                "threadName",
+                "exc_info",
+                "exc_text",
+                "stack_info",
+                "getMessage",
+            )
+        }
         if extra:
             log_obj["extra"] = extra
         return json.dumps(log_obj, default=str)
@@ -37,10 +61,12 @@ def setup_logging(json_format: bool = False, level: int = logging.INFO):
     if json_format:
         handler.setFormatter(JSONFormatter(datefmt="%Y-%m-%dT%H:%M:%S"))
     else:
-        handler.setFormatter(logging.Formatter(
-            "%(asctime)s %(levelname)s %(name)s: %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S",
-        ))
+        handler.setFormatter(
+            logging.Formatter(
+                "%(asctime)s %(levelname)s %(name)s: %(message)s",
+                datefmt="%Y-%m-%d %H:%M:%S",
+            )
+        )
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)

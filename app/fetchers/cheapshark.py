@@ -10,15 +10,15 @@ logger = get_logger(__name__)
 
 class CheapSharkFetcher(BaseFetcher):
     """Fetcher for CheapShark deals."""
-    
+
     def __init__(self, config: FetcherConfig):
         super().__init__(config)
         self.path = "/api/1.0/deals"
-    
+
     def fetch(self) -> FetchResult:
         start = datetime.now()
         cache_k = self.get_cache_key("data")
-        
+
         # Check cache first
         cached = get(cache_k)
         if cached is not None:
@@ -27,7 +27,7 @@ class CheapSharkFetcher(BaseFetcher):
                 items=cached,
                 cached=True,
             )
-        
+
         try:
             limit = self.config.extra.get("limit", 12)
             response = self.client.get(
@@ -36,21 +36,23 @@ class CheapSharkFetcher(BaseFetcher):
                 headers={"User-Agent": "dashboard/1.0"},
             )
             data = response.json() or []
-            
+
             items = []
             for d in data:
-                items.append({
-                    "title": d.get("title"),
-                    "salePrice": d.get("salePrice"),
-                    "normalPrice": d.get("normalPrice"),
-                    "savings": d.get("savings"),
-                    "thumb": d.get("thumb"),
-                    "url": "https://www.cheapshark.com/redirect?dealID=" + str(d.get("dealID")),
-                })
-            
+                items.append(
+                    {
+                        "title": d.get("title"),
+                        "salePrice": d.get("salePrice"),
+                        "normalPrice": d.get("normalPrice"),
+                        "savings": d.get("savings"),
+                        "thumb": d.get("thumb"),
+                        "url": "https://www.cheapshark.com/redirect?dealID=" + str(d.get("dealID")),
+                    }
+                )
+
             # Cache results
             set(cache_k, items, self.config.cache_ttl)
-            
+
             duration_ms = (datetime.now() - start).total_seconds() * 1000
             return FetchResult(
                 status=FetchStatus.SUCCESS,
@@ -65,7 +67,7 @@ class CheapSharkFetcher(BaseFetcher):
                 error=str(e),
                 duration_ms=duration_ms,
             )
-    
+
     def parse_item(self, item: Any) -> dict | None:
         # Already parsed in fetch
         return item

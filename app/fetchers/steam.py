@@ -10,15 +10,15 @@ logger = get_logger(__name__)
 
 class SteamFetcher(BaseFetcher):
     """Fetcher for Steam free games / free weekends."""
-    
+
     def __init__(self, config: FetcherConfig):
         super().__init__(config)
         self.path = "/api/FeaturedCategories/1/15/1"
-    
+
     def fetch(self) -> FetchResult:
         start = datetime.now()
         cache_k = self.get_cache_key("data")
-        
+
         cached = get(cache_k)
         if cached is not None:
             return FetchResult(
@@ -26,11 +26,11 @@ class SteamFetcher(BaseFetcher):
                 items=cached,
                 cached=True,
             )
-        
+
         try:
             headers = self._get_conditional_headers()
             response = self.client.get(self.path, headers=headers)
-            
+
             if response.status_code == 304:
                 logger.info("Steam content not modified (304)")
                 return FetchResult(
@@ -38,21 +38,26 @@ class SteamFetcher(BaseFetcher):
                     items=[],
                     duration_ms=(datetime.now() - start).total_seconds() * 1000,
                 )
-            
+
             self._update_conditional_state(response)
             data = response.json()
-            
+
             items = []
             # Parse Steam featured categories for free games
             for category in data.get("categories", []):
-                if category.get("id") in (1, 2, 3, 19):  # Free to Play, Free Weekend, etc.
+                if category.get("id") in (
+                    1,
+                    2,
+                    3,
+                    19,
+                ):  # Free to Play, Free Weekend, etc.
                     for item in category.get("items", []):
                         parsed = self.parse_item(item)
                         if parsed:
                             items.append(parsed)
-            
+
             set(cache_k, items, self.config.cache_ttl)
-            
+
             duration_ms = (datetime.now() - start).total_seconds() * 1000
             return FetchResult(
                 status=FetchStatus.SUCCESS,
@@ -67,17 +72,17 @@ class SteamFetcher(BaseFetcher):
                 error=str(e),
                 duration_ms=duration_ms,
             )
-    
+
     def parse_item(self, item: Any) -> dict | None:
         if not isinstance(item, dict):
             return None
-        
+
         # Check if actually free (price = 0)
         price = item.get("price", {})
         final_price = price.get("final", 0)
         if final_price != 0:
             return None
-        
+
         return {
             "source": "steam",
             "external_id": str(item.get("id", "")),

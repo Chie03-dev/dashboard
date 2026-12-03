@@ -102,16 +102,20 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 http_bearer = HTTPBearer(auto_error=False)
 
 
-async def get_current_tenant(credentials: HTTPAuthorizationCredentials | None = Depends(http_bearer)):
+async def get_current_tenant(
+    credentials: HTTPAuthorizationCredentials | None = Depends(http_bearer),
+):
     """Get current tenant ID from token, or use default tenant for anonymous access."""
     if credentials is None:
         from app.config import DEFAULT_TENANT_ID
+
         return DEFAULT_TENANT_ID
 
     token = credentials.credentials
     payload = decode_token(token)
     if not payload or payload.get("type") != "access":
         from app.config import DEFAULT_TENANT_ID
+
         return DEFAULT_TENANT_ID
     return payload.get("tenant_id") or DEFAULT_TENANT_ID
 

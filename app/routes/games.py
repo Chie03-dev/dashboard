@@ -18,6 +18,7 @@ class WishlistIn(BaseModel):
 def _get_tenant_id():
     """Get tenant_id from current request context."""
     from app.auth import current_tenant_id_var
+
     return current_tenant_id_var.get()
 
 
@@ -30,15 +31,21 @@ def list_games(
     conn = get_conn()
     try:
         # Get total count for pagination
-        count_rows = [dict(r) for r in conn.execute(
-            f"SELECT COUNT(*) as count FROM games WHERE tenant_id = {PH}",
-            (tenant_id,),
-        ).fetchone()]
+        count_rows = [
+            dict(r)
+            for r in conn.execute(
+                f"SELECT COUNT(*) as count FROM games WHERE tenant_id = {PH}",
+                (tenant_id,),
+            ).fetchone()
+        ]
 
-        rows = [dict(r) for r in conn.execute(
-            f"SELECT * FROM games WHERE tenant_id = {PH} ORDER BY created_at DESC LIMIT {PH} OFFSET {PH}",
-            (tenant_id, limit, offset),
-        ).fetchall()]
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                f"SELECT * FROM games WHERE tenant_id = {PH} ORDER BY created_at DESC LIMIT {PH} OFFSET {PH}",
+                (tenant_id, limit, offset),
+            ).fetchall()
+        ]
     finally:
         conn.close()
     return rows
@@ -51,6 +58,7 @@ def refresh(tenant_id: str = Depends(get_current_tenant)):
     except Exception:
         pass
     from app.services.devfeed import sync_dev
+
     try:
         sync_dev()
     except Exception:
@@ -62,10 +70,13 @@ def refresh(tenant_id: str = Depends(get_current_tenant)):
 def list_wishlist(tenant_id: str = Depends(get_current_tenant)):
     conn = get_conn()
     try:
-        rows = [dict(r) for r in conn.execute(
-            f"SELECT * FROM wishlist WHERE tenant_id = {PH} ORDER BY created_at DESC",
-            (tenant_id,),
-        ).fetchall()]
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                f"SELECT * FROM wishlist WHERE tenant_id = {PH} ORDER BY created_at DESC",
+                (tenant_id,),
+            ).fetchall()
+        ]
     finally:
         conn.close()
     return rows
@@ -92,7 +103,10 @@ def add_wishlist(item: WishlistIn, tenant_id: str = Depends(get_current_tenant))
 def delete_wishlist(item_id: int, tenant_id: str = Depends(get_current_tenant)):
     conn = get_conn()
     try:
-        conn.execute(f"DELETE FROM wishlist WHERE id = {PH} AND tenant_id = {PH}", (item_id, tenant_id))
+        conn.execute(
+            f"DELETE FROM wishlist WHERE id = {PH} AND tenant_id = {PH}",
+            (item_id, tenant_id),
+        )
         conn.commit()
     finally:
         conn.close()

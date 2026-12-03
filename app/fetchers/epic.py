@@ -23,22 +23,22 @@ def _epic_slug(el: dict) -> str | None:
 def _flatten_promos(groups: list) -> list:
     out = []
     for g in groups or []:
-        for po in (g.get("promotionalOffers") or []):
+        for po in g.get("promotionalOffers") or []:
             out.append(po)
     return out
 
 
 class EpicFetcher(BaseFetcher):
     """Fetcher for Epic Games free games."""
-    
+
     def __init__(self, config: FetcherConfig):
         super().__init__(config)
         self.path = "/freeGamesPromotions?locale=en-US&country=US&allowCountries=US"
-    
+
     def fetch(self) -> FetchResult:
         start = datetime.now()
         cache_k = self.get_cache_key("data")
-        
+
         # Check cache first
         cached = get(cache_k)
         if cached is not None:
@@ -47,14 +47,14 @@ class EpicFetcher(BaseFetcher):
                 items=cached,
                 cached=True,
             )
-        
+
         try:
             response = self.client.get(self.path)
             data = response.json()
-            
+
             elements = (((data.get("data") or {}).get("Catalog") or {}).get("searchStore") or {}).get("elements") or []
             items = []
-            
+
             for el in elements:
                 try:
                     parsed = self.parse_item(el)
@@ -62,10 +62,10 @@ class EpicFetcher(BaseFetcher):
                         items.append(parsed)
                 except Exception as e:
                     logger.warning("Epic item parse error: %s", e)
-            
+
             # Cache results
             set(cache_k, items, self.config.cache_ttl)
-            
+
             duration_ms = (datetime.now() - start).total_seconds() * 1000
             return FetchResult(
                 status=FetchStatus.SUCCESS,
@@ -80,11 +80,11 @@ class EpicFetcher(BaseFetcher):
                 error=str(e),
                 duration_ms=duration_ms,
             )
-    
+
     def parse_item(self, el: Any) -> dict | None:
         if not isinstance(el, dict):
             return None
-        
+
         try:
             price = ((el.get("price") or {}).get("totalPrice") or {}).get("discountPrice")
             price = 0 if price is None else price
@@ -92,15 +92,18 @@ class EpicFetcher(BaseFetcher):
             current = _flatten_promos(promos.get("promotionalOffers"))
             upcoming = _flatten_promos(promos.get("upcomingPromotionalOffers"))
             has_100 = any(
-                (po.get("discountSetting") or {}).get("discountPercentage") == 100
-                for po in (current + upcoming)
+                (po.get("discountSetting") or {}).get("discountPercentage") == 100 for po in (current + upcoming)
             )
             if not (price == 0 or has_100):
                 return None
 
             end = None
-            hundred_current = [po for po in current if (po.get("discountSetting") or {}).get("discountPercentage") == 100]
-            hundred_upcoming = [po for po in upcoming if (po.get("discountSetting") or {}).get("discountPercentage") == 100]
+            hundred_current = [
+                po for po in current if (po.get("discountSetting") or {}).get("discountPercentage") == 100
+            ]
+            hundred_upcoming = [
+                po for po in upcoming if (po.get("discountSetting") or {}).get("discountPercentage") == 100
+            ]
             candidates = hundred_current or (current if price == 0 else []) or hundred_upcoming
             if candidates:
                 end = candidates[0].get("endDate")
@@ -131,7 +134,7 @@ class EpicFetcher(BaseFetcher):
             offer_type = el.get("offerType") or "BASE_GAME"
             category_map = {"BASE_GAME": "Game", "ADD_ON": "DLC", "BUNDLE": "Bundle"}
             category = category_map.get(offer_type, offer_type)
-            
+
             return {
                 "source": "epic",
                 "external_id": str(el.get("id", "")),

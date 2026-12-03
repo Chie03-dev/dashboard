@@ -12,10 +12,13 @@ router = APIRouter()
 def list_dev(tenant_id: str = Depends(get_current_tenant)):
     conn = get_conn()
     try:
-        rows = [dict(r) for r in conn.execute(
-            "SELECT * FROM dev_items WHERE tenant_id = ? ORDER BY fetched_at DESC",
-            (tenant_id,),
-        ).fetchall()]
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM dev_items WHERE tenant_id = ? ORDER BY fetched_at DESC",
+                (tenant_id,),
+            ).fetchall()
+        ]
     finally:
         conn.close()
     return rows
@@ -27,5 +30,9 @@ def deals(tenant_id: str = Depends(get_current_tenant)):
 
 
 @router.get("/weather")
-def weather(lat: float = Query(40.7128), lon: float = Query(-74.0060), tenant_id: str = Depends(get_current_tenant)):
+def weather(
+    lat: float = Query(40.7128),
+    lon: float = Query(-74.0060),
+    tenant_id: str = Depends(get_current_tenant),
+):
     return fetch_weather(lat, lon)

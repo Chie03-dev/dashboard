@@ -43,7 +43,12 @@ class TokenBucket:
 
 
 class CircuitBreaker:
-    def __init__(self, failure_threshold: int = 5, recovery_timeout: float = 60.0, half_open_requests: int = 3):
+    def __init__(
+        self,
+        failure_threshold: int = 5,
+        recovery_timeout: float = 60.0,
+        half_open_requests: int = 3,
+    ):
         self.failure_threshold = failure_threshold
         self.recovery_timeout = recovery_timeout
         self.half_open_requests = half_open_requests
@@ -119,7 +124,10 @@ class RateLimitedClient:
         api_name = self.base_url.replace("https://", "").replace("http://", "").split("/")[0]
         if not self.circuit_breaker.can_execute():
             EXTERNAL_API_ERRORS.labels(api=api_name, error_type="circuit_breaker_open").inc()
-            raise httpx.RequestError("Circuit breaker is open", request=httpx.Request(method, self.base_url + path))
+            raise httpx.RequestError(
+                "Circuit breaker is open",
+                request=httpx.Request(method, self.base_url + path),
+            )
 
         wait = self.bucket.take()
         if wait > 0:
@@ -197,6 +205,7 @@ def get_gamerpower_client() -> RateLimitedClient:
     global _gamerpower_client
     if _gamerpower_client is None:
         from app.config import RATE_LIMIT_GAMERPOWER
+
         _gamerpower_client = RateLimitedClient(
             base_url="https://www.gamerpower.com",
             rate_limit=RATE_LIMIT_GAMERPOWER,
@@ -209,6 +218,7 @@ def get_epic_client() -> RateLimitedClient:
     global _epic_client
     if _epic_client is None:
         from app.config import RATE_LIMIT_EPIC
+
         _epic_client = RateLimitedClient(
             base_url="https://store-site-backend-static.ak.epicgames.com",
             rate_limit=RATE_LIMIT_EPIC,
@@ -221,6 +231,7 @@ def get_hn_client() -> RateLimitedClient:
     global _hn_client
     if _hn_client is None:
         from app.config import RATE_LIMIT_HN
+
         _hn_client = RateLimitedClient(
             base_url="https://hacker-news.firebaseio.com",
             rate_limit=RATE_LIMIT_HN,
@@ -233,6 +244,7 @@ def get_github_client() -> RateLimitedClient:
     global _github_client
     if _github_client is None:
         from app.config import RATE_LIMIT_GITHUB
+
         _github_client = RateLimitedClient(
             base_url="https://api.github.com",
             rate_limit=RATE_LIMIT_GITHUB,
@@ -245,6 +257,7 @@ def get_cheapshark_client() -> RateLimitedClient:
     global _cheapshark_client
     if _cheapshark_client is None:
         from app.config import RATE_LIMIT_CHEAPSHARK
+
         _cheapshark_client = RateLimitedClient(
             base_url="https://www.cheapshark.com",
             rate_limit=RATE_LIMIT_CHEAPSHARK,
@@ -257,6 +270,7 @@ def get_openmeteo_client() -> RateLimitedClient:
     global _openmeteo_client
     if _openmeteo_client is None:
         from app.config import RATE_LIMIT_OPENMETEO
+
         _openmeteo_client = RateLimitedClient(
             base_url="https://api.open-meteo.com",
             rate_limit=RATE_LIMIT_OPENMETEO,
@@ -267,6 +281,13 @@ def get_openmeteo_client() -> RateLimitedClient:
 
 def close_all_clients():
     global _gamerpower_client, _epic_client, _hn_client, _github_client, _cheapshark_client, _openmeteo_client
-    for client in [_gamerpower_client, _epic_client, _hn_client, _github_client, _cheapshark_client, _openmeteo_client]:
+    for client in [
+        _gamerpower_client,
+        _epic_client,
+        _hn_client,
+        _github_client,
+        _cheapshark_client,
+        _openmeteo_client,
+    ]:
         if client:
             client.close()

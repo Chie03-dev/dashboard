@@ -24,15 +24,15 @@ def _parse_gp_date(s: str) -> str | None:
 
 class GamerPowerFetcher(BaseFetcher):
     """Fetcher for GamerPower free games."""
-    
+
     def __init__(self, config: FetcherConfig):
         super().__init__(config)
         self.path = "/api/giveaways?platform=pc&sort-by=date"
-    
+
     def fetch(self) -> FetchResult:
         start = datetime.now()
         cache_k = self.get_cache_key("data")
-        
+
         # Check cache first
         cached = get(cache_k)
         if cached is not None:
@@ -41,12 +41,12 @@ class GamerPowerFetcher(BaseFetcher):
                 items=cached,
                 cached=True,
             )
-        
+
         try:
             # Use conditional headers for incremental sync
             headers = self._get_conditional_headers()
             response = self.client.get(self.path, headers=headers)
-            
+
             # Handle 304 Not Modified
             if response.status_code == 304:
                 logger.info("GamerPower content not modified (304)")
@@ -55,18 +55,18 @@ class GamerPowerFetcher(BaseFetcher):
                     items=[],
                     duration_ms=(datetime.now() - start).total_seconds() * 1000,
                 )
-            
+
             # Update conditional state for next request
             self._update_conditional_state(response)
-            
+
             data = response.json()
-            
+
             if not isinstance(data, list):
                 return FetchResult(
                     status=FetchStatus.FAILED,
                     error="Invalid response format",
                 )
-            
+
             items = []
             for item in data:
                 try:
@@ -77,10 +77,10 @@ class GamerPowerFetcher(BaseFetcher):
                         items.append(parsed)
                 except Exception as e:
                     logger.warning("GamerPower item parse error: %s", e)
-            
+
             # Cache results
             set(cache_k, items, self.config.cache_ttl)
-            
+
             duration_ms = (datetime.now() - start).total_seconds() * 1000
             return FetchResult(
                 status=FetchStatus.SUCCESS,
@@ -95,7 +95,7 @@ class GamerPowerFetcher(BaseFetcher):
                 error=str(e),
                 duration_ms=duration_ms,
             )
-    
+
     def parse_item(self, item: Any) -> dict | None:
         if not isinstance(item, dict):
             return None

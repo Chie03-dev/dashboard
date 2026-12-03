@@ -1,4 +1,3 @@
-
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
@@ -34,7 +33,11 @@ def chat(payload: ChatIn, user: dict = Depends(get_current_user)):
         messages = list(payload.messages or [])
         if payload.system_prompt:
             messages = [{"role": "system", "content": payload.system_prompt}] + messages
-        kwargs = {"model": model, "messages": messages, "timeout": payload.timeout or 60}
+        kwargs = {
+            "model": model,
+            "messages": messages,
+            "timeout": payload.timeout or 60,
+        }
         if payload.temperature is not None:
             kwargs["temperature"] = payload.temperature
         if payload.max_tokens is not None:

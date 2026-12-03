@@ -7,10 +7,6 @@ from app.fetchers import FetchStatus, fetcher_registry
 logger = logging.getLogger(__name__)
 
 
-
-
-
-
 def fetch_all_games():
     """Fetch free games from all registered fetchers using the fetcher registry."""
     items = []
@@ -19,7 +15,11 @@ def fetch_all_games():
     if gamerpower_fetcher:
         try:
             result = gamerpower_fetcher.fetch_with_retry()
-            if result.status in (FetchStatus.SUCCESS, FetchStatus.SKIPPED, FetchStatus.CACHED):
+            if result.status in (
+                FetchStatus.SUCCESS,
+                FetchStatus.SKIPPED,
+                FetchStatus.CACHED,
+            ):
                 items.extend(result.items)
             if result.status == FetchStatus.FAILED:
                 logger.warning("GamerPower fetcher failed: %s", result.error)
@@ -30,7 +30,11 @@ def fetch_all_games():
     if epic_fetcher:
         try:
             result = epic_fetcher.fetch_with_retry()
-            if result.status in (FetchStatus.SUCCESS, FetchStatus.SKIPPED, FetchStatus.CACHED):
+            if result.status in (
+                FetchStatus.SUCCESS,
+                FetchStatus.SKIPPED,
+                FetchStatus.CACHED,
+            ):
                 items.extend(result.items)
             if result.status == FetchStatus.FAILED:
                 logger.warning("Epic fetcher failed: %s", result.error)
@@ -43,7 +47,7 @@ def fetch_all_games():
 def _get_tenant_id(conn):
     """Get current tenant_id from connection context."""
     try:
-        if hasattr(conn, 'cursor'):
+        if hasattr(conn, "cursor"):
             # PostgreSQL
             with conn.cursor() as cur:
                 cur.execute("SELECT current_setting('app.current_tenant', true)")
@@ -53,6 +57,7 @@ def _get_tenant_id(conn):
     except Exception:
         logger.exception("Failed to get tenant ID from token")
     from app.config import DEFAULT_TENANT_ID
+
     return DEFAULT_TENANT_ID
 
 
@@ -73,14 +78,35 @@ def sync_games():
                 conn.execute(
                     """INSERT INTO games (tenant_id, source, external_id, title, platform, url, thumbnail, category, end_date, created_at)
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (tenant_id, g["source"], g["external_id"], g["title"], g["platform"], g["url"], g.get("thumbnail"), g.get("category"), g["end_date"], now_iso()),
+                    (
+                        tenant_id,
+                        g["source"],
+                        g["external_id"],
+                        g["title"],
+                        g["platform"],
+                        g["url"],
+                        g.get("thumbnail"),
+                        g.get("category"),
+                        g["end_date"],
+                        now_iso(),
+                    ),
                 )
                 new_items.append(g)
             else:
                 conn.execute(
                     """UPDATE games SET title=?, platform=?, url=?, thumbnail=?, category=?, end_date=?
                        WHERE tenant_id = ? AND source=? AND external_id=?""",
-                    (g["title"], g["platform"], g["url"], g.get("thumbnail"), g.get("category"), g["end_date"], tenant_id, g["source"], g["external_id"]),
+                    (
+                        g["title"],
+                        g["platform"],
+                        g["url"],
+                        g.get("thumbnail"),
+                        g.get("category"),
+                        g["end_date"],
+                        tenant_id,
+                        g["source"],
+                        g["external_id"],
+                    ),
                 )
         conn.commit()
     finally:
@@ -109,7 +135,10 @@ def sync_games():
     try:
         conn = get_conn()
         try:
-            names = [r["name"] for r in conn.execute("SELECT name FROM wishlist WHERE tenant_id = ?", (tenant_id,)).fetchall()]
+            names = [
+                r["name"]
+                for r in conn.execute("SELECT name FROM wishlist WHERE tenant_id = ?", (tenant_id,)).fetchall()
+            ]
             if names:
                 rows = conn.execute(
                     "SELECT source, external_id, title, platform, url, end_date, wishlist_notified_at FROM games WHERE tenant_id = ?",

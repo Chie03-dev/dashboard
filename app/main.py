@@ -34,7 +34,11 @@ CACHE_HITS = Counter("dashboard_cache_hits_total", "Cache hits", ["cache"])
 CACHE_MISSES = Counter("dashboard_cache_misses_total", "Cache misses", ["cache"])
 DB_QUERIES = Counter("dashboard_db_queries_total", "Database queries", ["operation"])
 HTTP_REQUESTS = Counter("dashboard_http_requests_total", "HTTP requests", ["method", "endpoint", "status"])
-REQUEST_LATENCY = Histogram("dashboard_http_request_duration_seconds", "HTTP request latency", ["method", "endpoint"])
+REQUEST_LATENCY = Histogram(
+    "dashboard_http_request_duration_seconds",
+    "HTTP request latency",
+    ["method", "endpoint"],
+)
 
 
 @asynccontextmanager
@@ -43,22 +47,24 @@ async def lifespan(app: FastAPI):
     # Initialize OpenTelemetry tracing
     setup_tracing(app)
     logger.info("Application started")
-    
+
     # Auto-sync data on startup (for standalone/desktop mode)
     import asyncio
+
     async def initial_sync():
         await asyncio.sleep(1)  # Wait for app to be ready
         try:
             from app.services.games import sync_games
             from app.services.devfeed import sync_dev
+
             sync_games()
             sync_dev()
             logger.info("Initial data sync completed")
         except Exception:
             logger.warning("Initial sync failed")
-    
+
     asyncio.create_task(initial_sync())
-    
+
     yield
     close_all_clients()
     close_pool()
@@ -92,6 +98,7 @@ async def tenant_middleware(request: Request, call_next):
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header[7:]
         from app.auth import get_tenant_id_from_token
+
         tenant_id = get_tenant_id_from_token(token)
         if tenant_id:
             set_tenant_context(tenant_id)
@@ -109,7 +116,10 @@ async def spa_fallback_middleware(request: Request, call_next):
     # If route not found (404) and it's a GET request for a non-API path, serve index.html
     if response.status_code == 404 and request.method == "GET":
         path = request.url.path
-        if not (path.startswith(("/api/", "/static/", "/docs/", "/redoc/")) or path in ("/healthz", "/metrics", "/docs", "/redoc", "/openapi.json")):
+        if not (
+            path.startswith(("/api/", "/static/", "/docs/", "/redoc/"))
+            or path in ("/healthz", "/metrics", "/docs", "/redoc", "/openapi.json")
+        ):
             index_path = os.path.join(str(_STATIC_DIR), "index.html")
             if os.path.exists(index_path):
                 return FileResponse(index_path)

@@ -34,7 +34,11 @@ def _get_pg_pool():
             password=parsed.password,
             database=parsed.path.lstrip("/"),
         )
-        logger.info("PostgreSQL connection pool created (min=%d, max=%d)", DB_POOL_MIN, DB_POOL_MAX)
+        logger.info(
+            "PostgreSQL connection pool created (min=%d, max=%d)",
+            DB_POOL_MIN,
+            DB_POOL_MAX,
+        )
     return _pg_pool
 
 
@@ -57,6 +61,7 @@ def get_conn():
 
 class _PgConnectionWrapper:
     """Wrapper to return PostgreSQL connection to pool on close."""
+
     def __init__(self, conn, pool):
         self._conn = conn
         self._pool = pool
@@ -105,13 +110,14 @@ def get_conn_ctx() -> Generator:
 def get_current_tenant_id() -> str | None:
     """Get current tenant ID from context variable."""
     from app.auth import current_tenant_id_var
+
     return current_tenant_id_var.get() or DEFAULT_TENANT_ID
 
 
 def _get_tenant_id(conn) -> str:
     """Get current tenant_id from connection context."""
     try:
-        if hasattr(conn, 'cursor'):
+        if hasattr(conn, "cursor"):
             # PostgreSQL
             with conn.cursor() as cur:
                 cur.execute("SELECT current_setting('app.current_tenant', true)")
@@ -276,7 +282,9 @@ def _init_postgres(conn):
 
         # Create indexes
         cur.execute("CREATE INDEX IF NOT EXISTS idx_games_tenant_created ON games (tenant_id, created_at DESC)")
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_games_tenant_end_date ON games (tenant_id, end_date) WHERE end_date IS NOT NULL")
+        cur.execute(
+            "CREATE INDEX IF NOT EXISTS idx_games_tenant_end_date ON games (tenant_id, end_date) WHERE end_date IS NOT NULL"
+        )
         cur.execute("CREATE INDEX IF NOT EXISTS idx_dev_items_tenant_fetched ON dev_items (tenant_id, fetched_at DESC)")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_digests_tenant_date ON digests (tenant_id, date DESC)")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_wishlist_tenant ON wishlist (tenant_id)")
@@ -286,7 +294,14 @@ def _init_postgres(conn):
 
 def _create_rls_policies(cur):
     """Create Row Level Security policies for tenant isolation."""
-    tables = ["games", "dev_items", "digests", "wishlist", "games_archive", "dev_items_archive"]
+    tables = [
+        "games",
+        "dev_items",
+        "digests",
+        "wishlist",
+        "games_archive",
+        "dev_items_archive",
+    ]
     for table in tables:
         # Drop existing policy if exists
         cur.execute(f"DROP POLICY IF EXISTS tenant_isolation ON {table}")
@@ -437,7 +452,9 @@ def _migrate_sqlite_add_tenant_id(conn):
             logger.info("Adding tenant_id column to games table")
             conn.execute(f"ALTER TABLE games ADD COLUMN tenant_id TEXT NOT NULL DEFAULT '{DEFAULT_TENANT_ID}'")
             # Update unique constraint - SQLite doesn't support ALTER COLUMN, so we need to recreate
-            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_games_tenant_source_ext ON games (tenant_id, source, external_id)")
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_games_tenant_source_ext ON games (tenant_id, source, external_id)"
+            )
     except Exception:
         logger.warning("Failed to migrate games table")
 
@@ -448,7 +465,9 @@ def _migrate_sqlite_add_tenant_id(conn):
         if "tenant_id" not in columns:
             logger.info("Adding tenant_id column to dev_items table")
             conn.execute(f"ALTER TABLE dev_items ADD COLUMN tenant_id TEXT NOT NULL DEFAULT '{DEFAULT_TENANT_ID}'")
-            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_dev_items_tenant_source_ext ON dev_items (tenant_id, source, external_id)")
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_dev_items_tenant_source_ext ON dev_items (tenant_id, source, external_id)"
+            )
     except Exception as e:
         logger.warning("Failed to migrate dev_items table: %s", e)
 
@@ -522,27 +541,33 @@ def migrate_sqlite_to_postgres(pg_url: str):
             if games:
                 game_data = []
                 for g in games:
-                    game_data.append((
-                        tenant_id,
-                        g["source"],
-                        g["external_id"],
-                        g["title"],
-                        g["platform"],
-                        g["url"],
-                        g["thumbnail"],
-                        g["category"],
-                        g["end_date"],
-                        g["notified_at"],
-                        g["reminder_sent_at"],
-                        g["wishlist_notified_at"],
-                        g["created_at"],
-                    ))
-                execute_values(pg_cur, """
+                    game_data.append(
+                        (
+                            tenant_id,
+                            g["source"],
+                            g["external_id"],
+                            g["title"],
+                            g["platform"],
+                            g["url"],
+                            g["thumbnail"],
+                            g["category"],
+                            g["end_date"],
+                            g["notified_at"],
+                            g["reminder_sent_at"],
+                            g["wishlist_notified_at"],
+                            g["created_at"],
+                        )
+                    )
+                execute_values(
+                    pg_cur,
+                    """
                     INSERT INTO games (tenant_id, source, external_id, title, platform, url, thumbnail,
                                      category, end_date, notified_at, reminder_sent_at, wishlist_notified_at, created_at)
                     VALUES %s
                     ON CONFLICT (tenant_id, source, external_id) DO NOTHING
-                """, game_data)
+                """,
+                    game_data,
+                )
                 logger.info("Migrated %d games", len(games))
 
             # Migrate dev_items
@@ -550,19 +575,25 @@ def migrate_sqlite_to_postgres(pg_url: str):
             if dev_items:
                 dev_data = []
                 for d in dev_items:
-                    dev_data.append((
-                        tenant_id,
-                        d["source"],
-                        d["external_id"],
-                        d["title"],
-                        d["url"],
-                        d["fetched_at"],
-                    ))
-                execute_values(pg_cur, """
+                    dev_data.append(
+                        (
+                            tenant_id,
+                            d["source"],
+                            d["external_id"],
+                            d["title"],
+                            d["url"],
+                            d["fetched_at"],
+                        )
+                    )
+                execute_values(
+                    pg_cur,
+                    """
                     INSERT INTO dev_items (tenant_id, source, external_id, title, url, fetched_at)
                     VALUES %s
                     ON CONFLICT (tenant_id, source, external_id) DO NOTHING
-                """, dev_data)
+                """,
+                    dev_data,
+                )
                 logger.info("Migrated %d dev items", len(dev_items))
 
             # Migrate digests
@@ -570,17 +601,23 @@ def migrate_sqlite_to_postgres(pg_url: str):
             if digests:
                 digest_data = []
                 for d in digests:
-                    digest_data.append((
-                        tenant_id,
-                        d["date"],
-                        d["text"],
-                        d["created_at"],
-                    ))
-                execute_values(pg_cur, """
+                    digest_data.append(
+                        (
+                            tenant_id,
+                            d["date"],
+                            d["text"],
+                            d["created_at"],
+                        )
+                    )
+                execute_values(
+                    pg_cur,
+                    """
                     INSERT INTO digests (tenant_id, date, text, created_at)
                     VALUES %s
                     ON CONFLICT (tenant_id, date) DO UPDATE SET text = EXCLUDED.text, created_at = EXCLUDED.created_at
-                """, digest_data)
+                """,
+                    digest_data,
+                )
                 logger.info("Migrated %d digests", len(digests))
 
             # Migrate wishlist
@@ -588,16 +625,22 @@ def migrate_sqlite_to_postgres(pg_url: str):
             if wishlist:
                 wish_data = []
                 for w in wishlist:
-                    wish_data.append((
-                        tenant_id,
-                        w["name"],
-                        w["created_at"],
-                    ))
-                execute_values(pg_cur, """
+                    wish_data.append(
+                        (
+                            tenant_id,
+                            w["name"],
+                            w["created_at"],
+                        )
+                    )
+                execute_values(
+                    pg_cur,
+                    """
                     INSERT INTO wishlist (tenant_id, name, created_at)
                     VALUES %s
                     ON CONFLICT (tenant_id, name) DO NOTHING
-                """, wish_data)
+                """,
+                    wish_data,
+                )
                 logger.info("Migrated %d wishlist items", len(wishlist))
 
             pg_conn.commit()

@@ -14,7 +14,11 @@ def fetch_hn():
     if hn_fetcher:
         try:
             result = hn_fetcher.fetch_with_retry()
-            if result.status in (FetchStatus.SUCCESS, FetchStatus.SKIPPED, FetchStatus.CACHED):
+            if result.status in (
+                FetchStatus.SUCCESS,
+                FetchStatus.SKIPPED,
+                FetchStatus.CACHED,
+            ):
                 out.extend(result.items[:HN_LIMIT])
             if result.status == FetchStatus.FAILED:
                 logger.warning("HackerNews fetcher failed: %s", result.error)
@@ -30,7 +34,11 @@ def fetch_github():
     if github_fetcher:
         try:
             result = github_fetcher.fetch_with_retry()
-            if result.status in (FetchStatus.SUCCESS, FetchStatus.SKIPPED, FetchStatus.CACHED):
+            if result.status in (
+                FetchStatus.SUCCESS,
+                FetchStatus.SKIPPED,
+                FetchStatus.CACHED,
+            ):
                 out.extend(result.items)
             if result.status == FetchStatus.FAILED:
                 logger.warning("GitHub fetcher failed: %s", result.error)
@@ -56,12 +64,26 @@ def sync_dev():
             if row is None:
                 conn.execute(
                     "INSERT INTO dev_items (tenant_id, source, external_id, title, url, fetched_at) VALUES (?, ?, ?, ?, ?, ?)",
-                    (tenant_id, it["source"], it["external_id"], it["title"], it["url"], now_iso()),
+                    (
+                        tenant_id,
+                        it["source"],
+                        it["external_id"],
+                        it["title"],
+                        it["url"],
+                        now_iso(),
+                    ),
                 )
             else:
                 conn.execute(
                     "UPDATE dev_items SET title = ?, url = ?, fetched_at = ? WHERE tenant_id = ? AND source = ? AND external_id = ?",
-                    (it["title"], it["url"], now_iso(), tenant_id, it["source"], it["external_id"]),
+                    (
+                        it["title"],
+                        it["url"],
+                        now_iso(),
+                        tenant_id,
+                        it["source"],
+                        it["external_id"],
+                    ),
                 )
         conn.commit()
     finally:
