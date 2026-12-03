@@ -3,6 +3,7 @@ import logging
 import sys
 import uuid
 from contextvars import ContextVar
+from typing import Any
 
 correlation_id_var: ContextVar[str | None] = ContextVar("correlation_id", default=None)
 
@@ -10,7 +11,7 @@ correlation_id_var: ContextVar[str | None] = ContextVar("correlation_id", defaul
 class JSONFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         correlation_id = correlation_id_var.get()
-        log_obj = {
+        log_obj: dict[str, Any] = {
             "timestamp": self.formatTime(record, self.datefmt),
             "level": record.levelname,
             "logger": record.name,

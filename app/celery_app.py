@@ -77,7 +77,7 @@ def worker_shutdown_handler(sender=None, **kwargs):
     print(f"Worker {sender.hostname} shutting down")
 
 
-_task_start_times = {}
+_task_start_times: dict[str, float] = {}
 
 
 @task_prerun.connect

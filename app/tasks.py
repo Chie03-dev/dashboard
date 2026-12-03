@@ -22,11 +22,12 @@ def retry_with_backoff(
     **kwargs,
 ) -> Any:
     """Execute a function with exponential backoff retry logic."""
-    last_exception = None
+    last_exception: Exception | None = None
     for attempt in range(max_retries):
         try:
             return func(*args, **kwargs)
         except Exception as e:
+            last_exception = e
             logger.exception("Function failed")
             if attempt < max_retries - 1:
                 delay = min(base_delay * (2**attempt), max_delay)
@@ -46,7 +47,8 @@ def retry_with_backoff(
                     func.__name__,
                     e,
                 )
-    raise last_exception
+    if last_exception is not None:
+        raise last_exception
 
 
 @shared_task(

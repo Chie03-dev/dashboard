@@ -85,7 +85,11 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
     payload = decode_token(token)
     if not payload or payload.get("type") != "access":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    set_tenant_context(payload.get("tenant_id"), payload.get("sub"))
+    tenant_id = payload.get("tenant_id")
+    user_id = payload.get("sub")
+    assert tenant_id is not None
+    assert user_id is not None
+    set_tenant_context(tenant_id, user_id)
     return payload
 
 

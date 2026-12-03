@@ -89,8 +89,8 @@ class EpicFetcher(BaseFetcher):
             price = ((el.get("price") or {}).get("totalPrice") or {}).get("discountPrice")
             price = 0 if price is None else price
             promos = el.get("promotions") or {}
-            current = _flatten_promos(promos.get("promotionalOffers"))
-            upcoming = _flatten_promos(promos.get("upcomingPromotionalOffers"))
+            current = _flatten_promos(promos.get("promotionalOffers") or [])
+            upcoming = _flatten_promos(promos.get("upcomingPromotionalOffers") or [])
             has_100 = any(
                 (po.get("discountSetting") or {}).get("discountPercentage") == 100 for po in (current + upcoming)
             )

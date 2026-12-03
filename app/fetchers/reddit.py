@@ -98,7 +98,8 @@ class RedditFetcher(BaseFetcher):
                 duration_ms=duration_ms,
             )
 
-    def parse_item(self, post: Any, subreddit: str) -> dict | None:
+    def parse_item(self, raw_item: Any, subreddit: str = "") -> dict | None:
+        post = raw_item
         if not isinstance(post, dict):
             return None
 
