@@ -1,9 +1,11 @@
 import os
 import time
 import uuid
+from pathlib import Path
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
@@ -19,6 +21,12 @@ from app.telemetry import setup_tracing
 
 setup_logging(json_format=False)
 logger = get_logger(__name__)
+
+# Resolve static directory relative to this file
+_STATIC_DIR = Path(__file__).parent.parent / "static"
+if not _STATIC_DIR.exists():
+    # Fallback for PyInstaller bundle
+    _STATIC_DIR = Path(os.getcwd()) / "static"
 
 SYNC_DURATION = Histogram("dashboard_sync_duration_seconds", "Sync job duration", ["job"])
 LLM_TOKENS_USED = Counter("dashboard_llm_tokens_used_total", "LLM tokens used", ["model"])
@@ -58,6 +66,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Personal Dashboard", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.middleware("http")
@@ -186,14 +202,5 @@ app.include_router(dev.router, prefix="/api")
 app.include_router(digest.router, prefix="/api")
 app.include_router(settings.router, prefix="/api")
 app.include_router(webhooks.router)
-
-import os
-from pathlib import Path
-
-# Resolve static directory relative to this file
-_STATIC_DIR = Path(__file__).parent.parent / "static"
-if not _STATIC_DIR.exists():
-    # Fallback for PyInstaller bundle
-    _STATIC_DIR = Path(os.getcwd()) / "static"
 
 app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
