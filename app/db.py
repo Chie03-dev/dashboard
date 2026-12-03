@@ -2,7 +2,7 @@ import logging
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 from urllib.parse import urlparse
 
 from app.config import (
@@ -473,7 +473,7 @@ def close_pool():
 
 
 def now_iso():
-    return datetime.utcnow().isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def migrate_sqlite_to_postgres(pg_url: str):
