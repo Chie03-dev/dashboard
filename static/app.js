@@ -152,6 +152,10 @@ async function loadWeather(){
   try {
     const lat = lsGet('weatherLat');
     const lon = lsGet('weatherLon');
+    const latInput=document.getElementById('weatherLat');
+    const lonInput=document.getElementById('weatherLon');
+    if(latInput&&lat) latInput.value=lat;
+    if(lonInput&&lon) lonInput.value=lon;
     const qs = (lat && lon) ? `?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}` : '';
     const w=await fetchJSON('/api/weather'+qs);
     const code=w.code!=null?` · code ${esc(w.code)}`:'';
@@ -209,6 +213,22 @@ document.getElementById('gameSort').addEventListener('change',renderGames);
 document.getElementById('catFilter').addEventListener('change',renderGames);
 document.getElementById('wishAdd').addEventListener('click',addWish);
 document.getElementById('wishInput').addEventListener('keydown',e=>{ if(e.key==='Enter') addWish(); });
+
+const weatherSetBtn=document.getElementById('weatherSet');
+if(weatherSetBtn){
+  weatherSetBtn.addEventListener('click',()=>{
+    const latInput=document.getElementById('weatherLat');
+    const lonInput=document.getElementById('weatherLon');
+    const lat=latInput.value.trim();
+    const lon=lonInput.value.trim();
+    if(lat&&lon){
+      try{ localStorage.setItem('weatherLat',lat); }catch(e){}
+      try{ localStorage.setItem('weatherLon',lon); }catch(e){}
+      showToast('Weather location saved','success');
+      loadWeather();
+    }
+  });
+}
 
 async function addWish(){
   const input=document.getElementById('wishInput');
