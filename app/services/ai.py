@@ -14,29 +14,13 @@ from app.config import (
     LLM_SEMANTIC_CACHE_TTL,
     LLM_TOKEN_BUDGET_PER_TENANT,
 )
-from app.db import get_conn, now_iso
+from app.db import _get_tenant_id, get_conn, now_iso
 
 logger = logging.getLogger(__name__)
 
 
 def _client():
     return OpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY or "dummy")
-
-
-def _get_tenant_id(conn):
-    """Get current tenant_id from connection context."""
-    try:
-        if hasattr(conn, 'cursor'):
-            # PostgreSQL
-            with conn.cursor() as cur:
-                cur.execute("SELECT current_setting('app.current_tenant', true)")
-                result = cur.fetchone()
-                if result and result[0]:
-                    return result[0]
-    except Exception:
-        logger.exception("Failed to get tenant ID from token")
-    from app.config import DEFAULT_TENANT_ID
-    return DEFAULT_TENANT_ID
 
 
 def _check_token_budget(tenant_id: str, estimated_tokens: int) -> bool:

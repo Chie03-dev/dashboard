@@ -108,6 +108,21 @@ def get_current_tenant_id() -> str | None:
     return current_tenant_id_var.get() or DEFAULT_TENANT_ID
 
 
+def _get_tenant_id(conn) -> str:
+    """Get current tenant_id from connection context."""
+    try:
+        if hasattr(conn, 'cursor'):
+            # PostgreSQL
+            with conn.cursor() as cur:
+                cur.execute("SELECT current_setting('app.current_tenant', true)")
+                result = cur.fetchone()
+                if result and result[0]:
+                    return result[0]
+    except Exception:
+        logger.exception("Failed to get tenant ID from token")
+    return DEFAULT_TENANT_ID
+
+
 def init_db():
     """Initialize database schema with multi-tenant support."""
     with get_conn() as conn:
