@@ -1,4 +1,5 @@
 import json
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
@@ -13,6 +14,8 @@ from app.auth import (
     verify_password,
 )
 from app.db import _use_postgres, get_conn
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["auth"])
 
