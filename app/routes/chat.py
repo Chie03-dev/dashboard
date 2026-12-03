@@ -37,10 +37,13 @@ def chat(payload: ChatIn, user: dict = Depends(get_current_user)):
     try:
         tenant_id = user.get("tenant_id", "default")
         used_raw = cache.get(cache.cache_key("llm_tokens", tenant_id))
-        try:
-            used = int(used_raw)
-        except (TypeError, ValueError):
+        if used_raw is None:
             used = 0
+        else:
+            try:
+                used = int(used_raw)
+            except (TypeError, ValueError):
+                used = 0
         if used >= LLM_TOKEN_BUDGET_PER_TENANT:
             raise HTTPException(status_code=429, detail="Token budget exceeded")
 
@@ -59,7 +62,7 @@ def chat(payload: ChatIn, user: dict = Depends(get_current_user)):
         if payload.max_tokens is not None:
             kwargs["max_tokens"] = payload.max_tokens
 
-        resp = openai.ChatCompletion.create(**kwargs)
+        resp = openai.ChatCompletion.create(**kwargs)  # type: ignore[attr-defined]
         reply = resp.choices[0].message.content or ""
 
         tokens = getattr(resp, "usage", None)
