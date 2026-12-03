@@ -1,8 +1,12 @@
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from app.auth import get_current_user
 from app.config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
+from app.logging_conf import get_logger
+
+logger = get_logger(__name__)
 
 router = APIRouter()
 
@@ -10,28 +14,22 @@ router = APIRouter()
 class ChatIn(BaseModel):
     messages: list[dict]
     model: str | None = None
-    base_url: str | None = None
-    api_key: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None
     system_prompt: str | None = None
     timeout: int | None = None
 
 
-def resolve_llm(base_url=None, api_key=None, model=None):
-    return (
-        base_url or LLM_BASE_URL,
-        (api_key if api_key is not None else LLM_API_KEY) or "",
-        model or LLM_MODEL,
-    )
+def resolve_llm(model: str | None = None):
+    return LLM_BASE_URL, LLM_API_KEY or "", model or LLM_MODEL
 
 
 @router.post("/chat")
-def chat(payload: ChatIn):
+def chat(payload: ChatIn, user: dict = Depends(get_current_user)):
     try:
         from openai import OpenAI
 
-        base_url, api_key, model = resolve_llm(payload.base_url, payload.api_key, payload.model)
+        base_url, api_key, model = resolve_llm(payload.model)
         client = OpenAI(base_url=base_url, api_key=api_key or "dummy")
         messages = list(payload.messages or [])
         if payload.system_prompt:
