@@ -182,12 +182,12 @@ async function loadWishlist(){
   skeletonLines(document.getElementById('wishlist'), 3);
   const el=document.getElementById('wishlist');
   el.innerHTML='';
-  if(!items.length){ empty(el,'No wishlist items'); return; }
-  for(const it of items){
-    const li=document.createElement('li');
-    li.className='list__item';
-    li.innerHTML=`<span>${esc(it.name)}</span> <button data-id="${esc(it.id)}" class="btn btn--ghost wishDel" type="button" aria-label="Remove ${esc(it.name)}">×</button>`;
-    el.appendChild(li);
+    if(!items.length){ empty(el,'No wishlist items'); return; }
+    for(const it of items){
+      const li=document.createElement('li');
+      li.className='list__item';
+      li.innerHTML=`<span>${esc(it.name)}</span> <a href="https://www.google.com/search?q=${encodeURIComponent(it.name)}+game" target="_blank" rel="noopener" class="link" style="font-size:.75rem;">Search</a> <button data-id="${esc(it.id)}" class="btn btn--ghost wishDel" type="button" aria-label="Remove ${esc(it.name)}">×</button>`;
+      el.appendChild(li);
   }
     el.querySelectorAll('.wishDel').forEach(b=>b.addEventListener('click',async e=>{
       await fetch('/api/wishlist/'+encodeURIComponent(e.currentTarget.dataset.id),{method:'DELETE'});
