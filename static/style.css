@@ -340,6 +340,7 @@ select:focus, input:focus { outline: none; border-color: var(--accent); box-shad
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
+.view-all {
   display: inline-block;
   margin-top: .75rem;
   color: var(--accent-2);
@@ -349,6 +350,7 @@ select:focus, input:focus { outline: none; border-color: var(--accent); box-shad
 }
 .view-all:hover { text-decoration: underline; }
 .page { padding: 1rem 1.5rem 2rem; max-width: 1500px; margin: 0 auto; }
+.empty {
   color: var(--muted);
   font-size: .9rem;
   padding: .75rem;
