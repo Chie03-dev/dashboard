@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign in — Personal Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230a0c10'/></svg>" />
+  <link rel="stylesheet" href="/static/style.css" />
+  <style>
+    .auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    .auth-card { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 2rem; box-shadow: var(--shadow); }
+    .auth-card h1 { margin: 0 0 .25rem; font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; }
+    .auth-card p { margin: 0 0 1.5rem; color: var(--muted); font-size: .9rem; }
+    .auth-tabs { display: flex; gap: .5rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); padding-bottom: .5rem; }
+    .auth-tab { background: none; border: none; color: var(--muted); font-family: var(--font-body); font-weight: 600; font-size: .9rem; cursor: pointer; padding: .5rem; border-bottom: 2px solid transparent; }
+    .auth-tab.active { color: var(--text); border-bottom-color: var(--accent); }
+    .auth-tab:hover { color: var(--text); }
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; margin-bottom: .4rem; font-size: .85rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+    .form-group input { width: 100%; font-family: var(--font-body); font-size: .95rem; padding: .6rem .75rem; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--bg-2); color: var(--text); box-sizing: border-box; }
+    .form-group input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,107,61,.18); }
+    .form-actions { display: flex; gap: .5rem; margin-top: 1.25rem; }
+    .btn-block { width: 100%; }
+    .divider { display: flex; align-items: center; gap: .75rem; margin: 1.25rem 0; font-size: .8rem; color: var(--muted); }
+    .divider::before, .divider::after { content: ""; flex: 1; border-bottom: 1px solid var(--border); }
+    .auth-footer { text-align: center; margin-top: 1.25rem; font-size: .85rem; color: var(--muted); }
+    .auth-footer a { color: var(--accent-2); text-decoration: none; font-weight: 600; }
+    .auth-footer a:hover { text-decoration: underline; }
+    .error-msg { color: var(--accent); font-size: .85rem; margin-top: .5rem; min-height: 1.2rem; }
+    .success-msg { color: #4ade80; font-size: .85rem; margin-top: .5rem; min-height: 1.2rem; }
+  </style>
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card">
+      <h1>Sign in</h1>
+      <p>Welcome back to your dashboard.</p>
+
+      <div class="auth-tabs">
+        <button id="tabLogin" class="auth-tab active" type="button">Sign in</button>
+        <button id="tabRegister" class="auth-tab" type="button">Create account</button>
+      </div>
+
+      <form id="formLogin" class="auth-form">
+        <div class="form-group">
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" type="email" placeholder="you@example.com" required />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" placeholder="••••••••" required />
+        </div>
+        <div class="error-msg" id="loginError"></div>
+        <div class="form-actions">
+          <button id="btnLogin" class="btn btn--primary btn-block" type="submit">Sign in</button>
+        </div>
+      </form>
+
+      <form id="formRegister" class="auth-form" style="display:none;">
+        <div class="form-group">
+          <label for="regEmail">Email</label>
+          <input id="regEmail" type="email" placeholder="you@example.com" required />
+        </div>
+        <div class="form-group">
+          <label for="regPassword">Password</label>
+          <input id="regPassword" type="password" placeholder="••••••••" required />
+        </div>
+        <div class="form-group">
+          <label for="regTenant">Tenant name (optional)</label>
+          <input id="regTenant" type="text" placeholder="My Dashboard" />
+          <label for="regTenantSlug">Tenant slug (optional)</label>
+          <input id="regTenantSlug" type="text" placeholder="my-dashboard" />
+        </div>
+        <div class="error-msg" id="regError"></div>
+        <div class="form-actions">
+          <button id="btnRegister" class="btn btn--primary btn-block" type="submit">Create account</button>
+        </div>
+      </form>
+
+      <div class="divider">Or</div>
+
+      <div class="auth-footer">
+        <p id="switchText">Don't have an account? <a href="#" id="linkRegister">Create one</a></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tabLogin = document.getElementById('tabLogin');
+    const tabRegister = document.getElementById('tabRegister');
+    const formLogin = document.getElementById('formLogin');
+    const formRegister = document.getElementById('formRegister');
+    const linkRegister = document.getElementById('linkRegister');
+    const switchText = document.getElementById('switchText');
+
+    function showLogin() {
+      formLogin.style.display = '';
+      formRegister.style.display = 'none';
+      tabLogin.classList.add('active');
+      tabRegister.classList.remove('active');
+      switchText.innerHTML = "Don't have an account? <a href='#' id='linkRegister'>Create one</a>";
+      document.getElementById('loginError').textContent = '';
+      document.getElementById('regError').textContent = '';
+    }
+
+    function showRegister() {
+      formLogin.style.display = 'none';
+      formRegister.style.display = '';
+      tabLogin.classList.remove('active');
+      tabRegister.classList.add('active');
+      switchText.innerHTML = "Already have an account? <a href='#' id='linkLogin'>Sign in</a>";
+      document.getElementById('loginError').textContent = '';
+      document.getElementById('regError').textContent = '';
+    }
+
+    tabLogin.addEventListener('click', showLogin);
+    tabRegister.addEventListener('click', showRegister);
+    linkRegister.addEventListener('click', (e) => { e.preventDefault(); showRegister(); });
+
+    document.addEventListener('click', (e) => {
+      if (e.target.id === 'linkLogin') { e.preventDefault(); showLogin(); }
+    });
+
+    async function api(path, body) {
+      const r = await fetch('/api/auth' + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await r.json().catch(() => ({}));
+      return { ok: r.ok, status: r.status, data };
+    }
+
+    formLogin.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      const err = document.getElementById('loginError');
+      const btn = document.getElementById('btnLogin');
+      err.textContent = '';
+      btn.disabled = true;
+      try {
+        const { ok, data } = await api('/login', { username: email, password });
+        if (ok) {
+          localStorage.setItem('access_token', data.access_token);
+          localStorage.setItem('refresh_token', data.refresh_token);
+          window.location.href = '/static/index.html';
+        } else {
+          err.textContent = data.detail || 'Sign in failed';
+        }
+      } catch (err2) {
+        err.textContent = 'Network error';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    formRegister.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('regEmail').value;
+      const password = document.getElementById('regPassword').value;
+      const tenant = document.getElementById('regTenant').value.trim();
+      const slug = document.getElementById('regTenantSlug').value.trim();
+      const err = document.getElementById('regError');
+      const btn = document.getElementById('btnRegister');
+      err.textContent = '';
+      btn.disabled = true;
+      try {
+        const body = { email, password };
+        if (tenant && slug) { body.tenant_name = tenant; body.tenant_slug = slug; }
+        const { ok, data } = await api('/register', body);
+        if (ok) {
+          document.getElementById('regError').innerHTML = '<div class="success-msg">Account created. Please sign in.</div>';
+          formRegister.reset();
+          setTimeout(showLogin, 1500);
+        } else {
+          err.textContent = data.detail || 'Registration failed';
+        }
+      } catch (err2) {
+        err.textContent = 'Network error';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // If already logged in, go to dashboard
+    if (localStorage.getItem('access_token')) {
+      window.location.href = '/static/index.html';
+    }
+
+    function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+
+    // Theme toggle
+    const themeBtn = document.createElement('button');
+    themeBtn.className = 'btn btn--ghost';
+    themeBtn.type = 'button';
+    themeBtn.ariaLabel = 'Toggle theme';
+    themeBtn.ariaPressed = 'false';
+    themeBtn.textContent = '🌙';
+    themeBtn.style.position = 'fixed';
+    themeBtn.style.top = '1rem';
+    themeBtn.style.right = '1rem';
+    themeBtn.style.zIndex = '100';
+    document.body.appendChild(themeBtn);
+
+    const storedTheme = lsGet('theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', storedTheme);
+    themeBtn.textContent = storedTheme === 'light' ? '☀️' : '🌙';
+    themeBtn.setAttribute('aria-pressed', storedTheme === 'light');
+    themeBtn.addEventListener('click', () => {
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      const next = isLight ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', next);
+      themeBtn.textContent = next === 'light' ? '☀️' : '🌙';
+      themeBtn.setAttribute('aria-pressed', next === 'light');
+      try { localStorage.setItem('theme', next); } catch(e){}
+    });
+  </script>
+</body>
+</html>
