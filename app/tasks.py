@@ -19,7 +19,7 @@ def retry_with_backoff(func: Callable, *args, max_retries: int = 3, base_delay: 
     for attempt in range(max_retries):
         try:
             return func(*args, **kwargs)
-        except Exception:
+        except Exception as e:
             logger.exception("Function failed")
             if attempt < max_retries - 1:
                 delay = min(base_delay * (2**attempt), max_delay)
