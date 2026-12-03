@@ -426,6 +426,40 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 /* Widget height preference */
 .widget { min-height: var(--widget-min-h, 0); }
 
+/* Toast notifications */
+.toast-container {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: .75rem 1rem;
+  color: var(--text);
+  font-size: .9rem;
+  min-width: 250px;
+  box-shadow: var(--shadow);
+  animation: toastIn .25s ease, toastOut .25s ease 2.75s forwards;
+}
+.toast--success { border-left-color: #4ade80; }
+.toast--error { border-left-color: var(--accent); }
+@keyframes toastIn {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes toastOut {
+  to { transform: translateX(100%); opacity: 0; }
+}
+
 /* Settings layout */
 .settings-grid {
   display: grid;

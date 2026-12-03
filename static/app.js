@@ -16,6 +16,16 @@ function esc(s){
   return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+function showToast(msg, type='info'){
+  const container=document.getElementById('toastContainer');
+  if(!container) return;
+  const t=document.createElement('div');
+  t.className='toast'+(type==='success'?' toast--success':type==='error'?' toast--error':'');
+  t.textContent=msg;
+  container.appendChild(t);
+  setTimeout(()=>t.remove(),3000);
+}
+
 function updateViewAll(id, total){
   const el=document.getElementById(id);
   if(!el) return;
@@ -175,10 +185,11 @@ async function loadWishlist(){
     li.innerHTML=`<span>${esc(it.name)}</span> <button data-id="${esc(it.id)}" class="btn btn--ghost wishDel" type="button" aria-label="Remove ${esc(it.name)}">×</button>`;
     el.appendChild(li);
   }
-  el.querySelectorAll('.wishDel').forEach(b=>b.addEventListener('click',async e=>{
-    await fetch('/api/wishlist/'+encodeURIComponent(e.currentTarget.dataset.id),{method:'DELETE'});
-    await loadWishlist();
-  }));
+    el.querySelectorAll('.wishDel').forEach(b=>b.addEventListener('click',async e=>{
+      await fetch('/api/wishlist/'+encodeURIComponent(e.currentTarget.dataset.id),{method:'DELETE'});
+      await loadWishlist();
+      showToast('Removed from wishlist','success');
+    }));
 }
 
 async function refresh(){
@@ -187,6 +198,9 @@ async function refresh(){
   try {
     await fetch('/api/refresh',{method:'POST'});
     await Promise.all([loadGames(),loadDev(),loadDigest(),loadWishlist(),loadDeals(),loadWeather()]);
+    showToast('Refreshed','success');
+  } catch(e){
+    showToast('Refresh failed','error');
   } finally { btn.disabled=false; }
 }
 
@@ -203,6 +217,7 @@ async function addWish(){
   await fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:v})});
   input.value='';
   await loadWishlist();
+  showToast('Added to wishlist','success');
 }
 
 Promise.all([loadGames(),loadDev(),loadDigest(),loadWishlist(),loadDeals(),loadWeather()]);
