@@ -305,3 +305,12 @@ const chatClearBtn=document.getElementById('chatClear');
 if(chatClearBtn){ chatClearBtn.addEventListener('click', ()=>{ chatMessages.length=0; const log=document.getElementById('chatLog'); if(log) log.innerHTML=''; }); }
 const chatInputEl=document.getElementById('chatInput');
 if(chatInputEl){ chatInputEl.addEventListener('keydown', e=>{ if(e.key==='Enter') sendChat(); }); }
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e=>{
+  // ?: show keyboard shortcuts help
+  if(e.key==='?'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    e.preventDefault();
+    showToast('Shortcuts: Esc = close menu, ? = this help','info');
+  }
+});
