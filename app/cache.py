@@ -52,7 +52,7 @@ def get(key: str) -> Any | None:
         return None
 
 
-def set(key: str, value: Any, ttl: int) -> bool:
+def set(key: str, value: Any, ttl: int = 3600) -> bool:
     client = get_redis()
     if not client:
         return False
