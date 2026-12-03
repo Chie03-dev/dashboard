@@ -38,9 +38,10 @@ function skeletonCards(el, n){
 function skeletonLines(el, n){
   el.innerHTML = Array.from({length:n}).map(()=>'<div class="skeleton skeleton--line"></div>').join('');
 }
-function empty(el, msg){
+function empty(el, msg, retry){
   const tag = el.tagName === 'UL' ? 'li' : 'div';
-  el.innerHTML = `<${tag} class="empty">${esc(msg)}</${tag}>`;
+  const retryHtml = retry ? `<button class="btn btn--ghost" style="font-size:.8rem;margin-left:.5rem;" onclick="${retry}">Retry</button>` : '';
+  el.innerHTML = `<${tag} class="empty">${esc(msg)}${retryHtml}</${tag}>`;
 }
 
 // Theme toggle
@@ -68,7 +69,11 @@ async function loadGames(){
   skeletonCards(document.getElementById('games'), 4);
   try {
     allGames=await fetchJSON('/api/games');
-  } catch(e){ allGames=[]; }
+  } catch(e){
+    allGames=[];
+    empty(document.getElementById('games'), 'Unable to load games', 'loadGames()');
+    return;
+  }
   const cats=[...new Set(allGames.map(g=>g.category).filter(Boolean))].sort();
   const sel=document.getElementById('catFilter');
   sel.innerHTML='<option value="">All</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
@@ -108,11 +113,15 @@ function renderGames(){
 
 async function loadDev(){
   let items=[];
-  try { items=await fetchJSON('/api/dev'); } catch(e){ items=[]; }
+  try { items=await fetchJSON('/api/dev'); } catch(e){
+    items=[];
+    empty(document.getElementById('dev'), 'Unable to load news', 'loadDev()');
+    return;
+  }
   skeletonLines(document.getElementById('dev'), 5);
   const el=document.getElementById('dev');
   el.innerHTML='';
-  if(!items.length){ empty(el,'No news items'); updateViewAll('newsViewAll', 0); return; }
+  if(!items.length){ empty(el,'No news items', 'loadDev()'); updateViewAll('newsViewAll', 0); return; }
   for(const it of items.slice(0,5)){
     const li=document.createElement('li');
     li.className='feed__item';
@@ -125,10 +134,14 @@ async function loadDev(){
 async function loadDeals(){
   let items=[];
   skeletonCards(document.getElementById('deals'), 4);
-  try { items=await fetchJSON('/api/deals'); } catch(e){ items=[]; }
+  try { items=await fetchJSON('/api/deals'); } catch(e){
+    items=[];
+    empty(document.getElementById('deals'), 'Unable to load deals', 'loadDeals()');
+    return;
+  }
   const el=document.getElementById('deals');
   el.innerHTML='';
-  if(!items.length){ empty(el,'No deals available'); updateViewAll('dealsViewAll', 0); return; }
+  if(!items.length){ empty(el,'No deals available', 'loadDeals()'); updateViewAll('dealsViewAll', 0); return; }
   for(const d of items.slice(0,2)){
     const card=document.createElement('article');
     card.className='card';
@@ -163,7 +176,7 @@ async function loadWeather(){
       ? `<div class="weather__temp">${esc(w.temperature)}°C</div><div class="weather__meta">Wind ${esc(w.wind)} km/h${code}</div>`
       : '<div class="empty">Unavailable</div>';
   } catch(e){
-    document.getElementById('weather').innerHTML='<div class="empty">Unavailable</div>';
+    document.getElementById('weather').innerHTML='<div class="empty">Unavailable <button class="btn btn--ghost" style="font-size:.8rem;margin-left:.5rem;" onclick="loadWeather()">Retry</button></div>';
   }
 }
 async function loadDigest(){
