@@ -3,9 +3,17 @@ import time
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.routes.chat import resolve_llm
+from app.config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 
 router = APIRouter()
+
+
+def _resolve_llm(base_url=None, api_key=None, model=None):
+    return (
+        base_url or LLM_BASE_URL,
+        (api_key if api_key is not None else LLM_API_KEY) or "",
+        model or LLM_MODEL,
+    )
 
 
 class LLMTestIn(BaseModel):
@@ -17,7 +25,7 @@ class LLMTestIn(BaseModel):
 
 @router.post("/llm/test")
 def test_llm(payload: LLMTestIn):
-    base_url, api_key, model = resolve_llm(payload.base_url, payload.api_key, payload.model)
+    base_url, api_key, model = _resolve_llm(payload.base_url, payload.api_key, payload.model)
     prompt = (payload.prompt or "Reply with OK.").strip() or "Reply with OK."
     if not api_key:
         return {"ok": False, "latency_ms": 0, "model": model, "error": "API key is required (set in settings or server env)."}
