@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from app.auth import get_current_tenant
@@ -34,7 +34,6 @@ def list_games(
             f"SELECT COUNT(*) as count FROM games WHERE tenant_id = {PH}",
             (tenant_id,),
         ).fetchone()]
-        total = count_rows[0]["count"] if count_rows else 0
 
         rows = [dict(r) for r in conn.execute(
             f"SELECT * FROM games WHERE tenant_id = {PH} ORDER BY created_at DESC LIMIT {PH} OFFSET {PH}",
