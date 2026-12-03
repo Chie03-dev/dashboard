@@ -33,6 +33,21 @@ function empty(el, msg){
   el.innerHTML = `<${tag} class="empty">${esc(msg)}</${tag}>`;
 }
 
+// Theme toggle
+const themeBtn = document.getElementById('themeToggle');
+const storedTheme = lsGet('theme') || 'dark';
+document.documentElement.setAttribute('data-theme', storedTheme);
+themeBtn.textContent = storedTheme === 'light' ? '☀️' : '🌙';
+themeBtn.setAttribute('aria-pressed', storedTheme === 'light');
+themeBtn.addEventListener('click', () => {
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  const next = isLight ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', next);
+  themeBtn.textContent = next === 'light' ? '☀️' : '🌙';
+  themeBtn.setAttribute('aria-pressed', next === 'light');
+  try { localStorage.setItem('theme', next); } catch(e){}
+});
+
 function imgTag(src, alt){
   if(!src) return '';
   return `<div class="thumb"><img src="${esc(src)}" alt="${esc(alt||'')}" decoding="async" onerror="this.parentElement.classList.add('thumb--broken')" /></div>`;
