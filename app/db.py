@@ -52,7 +52,6 @@ def get_conn():
     else:
         conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL")
         return conn
 
 
@@ -115,6 +114,7 @@ def init_db():
         if _use_postgres:
             _init_postgres(conn)
         else:
+            conn.execute("PRAGMA journal_mode=WAL")
             _init_sqlite(conn)
     logger.info("DB initialized (%s)", "PostgreSQL" if _use_postgres else f"SQLite at {DB_PATH}")
 
