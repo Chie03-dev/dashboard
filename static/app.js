@@ -239,8 +239,6 @@ async function sendChat(){
     const body = {
       messages: chatMessages,
       model: lsGet('llmModel') || lsGet('chatModel') || undefined,
-      base_url: lsGet('llmBaseUrl') || undefined,
-      api_key: lsGet('llmApiKey') || undefined,
       temperature: lsNum('llmTemperature'),
       max_tokens: lsNum('llmMaxTokens'),
       system_prompt: lsGet('systemPrompt') || undefined,
@@ -249,7 +247,7 @@ async function sendChat(){
     const r=await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body), signal:controller.signal});
     const data=await r.json();
     if(!r.ok) throw new Error(data.detail||r.statusText);
-    const reply=data.reply||'No response';
+    const reply=data.response||'No response';
     appendChat('assistant', reply);
     chatMessages.push({role:'assistant', content:reply});
   } catch(e){
