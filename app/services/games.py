@@ -94,44 +94,48 @@ def sync_games():
         # mark notified
         try:
             conn = get_conn()
-            conn.execute(
-                "UPDATE games SET notified_at=? WHERE tenant_id = ? AND source=? AND external_id=?",
-                (now_iso(), tenant_id, g["source"], g["external_id"]),
-            )
-            conn.commit()
-            conn.close()
+            try:
+                conn.execute(
+                    "UPDATE games SET notified_at=? WHERE tenant_id = ? AND source=? AND external_id=?",
+                    (now_iso(), tenant_id, g["source"], g["external_id"]),
+                )
+                conn.commit()
+            finally:
+                conn.close()
         except Exception:
             logger.error("mark notified failed")
 
     # wishlist matches
     try:
         conn = get_conn()
-        names = [r["name"] for r in conn.execute("SELECT name FROM wishlist WHERE tenant_id = ?", (tenant_id,)).fetchall()]
-        if names:
-            rows = conn.execute(
-                "SELECT source, external_id, title, platform, url, end_date, wishlist_notified_at FROM games WHERE tenant_id = ?",
-                (tenant_id,),
-            ).fetchall()
-            for row in rows:
-                if row["wishlist_notified_at"]:
-                    continue
-                title_l = (row["title"] or "").lower()
-                if any(n.lower() in title_l for n in names):
-                    game = {
-                        "source": row["source"],
-                        "external_id": row["external_id"],
-                        "title": row["title"],
-                        "platform": row["platform"],
-                        "url": row["url"],
-                        "end_date": row["end_date"],
-                    }
-                    notifier.notify_wishlist(game)
-                    conn.execute(
-                        "UPDATE games SET wishlist_notified_at=? WHERE tenant_id = ? AND source=? AND external_id=?",
-                        (now_iso(), tenant_id, row["source"], row["external_id"]),
-                    )
+        try:
+            names = [r["name"] for r in conn.execute("SELECT name FROM wishlist WHERE tenant_id = ?", (tenant_id,)).fetchall()]
+            if names:
+                rows = conn.execute(
+                    "SELECT source, external_id, title, platform, url, end_date, wishlist_notified_at FROM games WHERE tenant_id = ?",
+                    (tenant_id,),
+                ).fetchall()
+                for row in rows:
+                    if row["wishlist_notified_at"]:
+                        continue
+                    title_l = (row["title"] or "").lower()
+                    if any(n.lower() in title_l for n in names):
+                        game = {
+                            "source": row["source"],
+                            "external_id": row["external_id"],
+                            "title": row["title"],
+                            "platform": row["platform"],
+                            "url": row["url"],
+                            "end_date": row["end_date"],
+                        }
+                        notifier.notify_wishlist(game)
+                        conn.execute(
+                            "UPDATE games SET wishlist_notified_at=? WHERE tenant_id = ? AND source=? AND external_id=?",
+                            (now_iso(), tenant_id, row["source"], row["external_id"]),
+                        )
             conn.commit()
-        conn.close()
+        finally:
+            conn.close()
     except Exception:
         logger.error("wishlist matching failed")
 
@@ -174,6 +178,7 @@ def _send_reminders(tenant_id: str):
 
     now = datetime.now(UTC)
     window = now + timedelta(hours=REMINDER_HOURS)
+    to_mark = []
     for row in rows:
         end = _parse_end(row["end_date"])
         if end is None:
@@ -192,13 +197,16 @@ def _send_reminders(tenant_id: str):
             except Exception as e:
                 logger.error("notify_reminder failed")
                 continue
-            try:
-                conn = get_conn()
+            to_mark.append((row["source"], row["external_id"]))
+
+    if to_mark:
+        conn = get_conn()
+        try:
+            for source, external_id in to_mark:
                 conn.execute(
                     "UPDATE games SET reminder_sent_at=? WHERE tenant_id = ? AND source=? AND external_id=?",
-                    (now_iso(), tenant_id, row["source"], row["external_id"]),
+                    (now_iso(), tenant_id, source, external_id),
                 )
-                conn.commit()
-                conn.close()
-            except Exception as e:
-                logger.error("mark reminder failed")
+            conn.commit()
+        finally:
+            conn.close()
