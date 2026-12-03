@@ -249,6 +249,15 @@ try {
     if(log) log.innerHTML='';
   }
 } catch(e){}
+
+// Widget layout persistence
+document.querySelectorAll('#widgets .widget').forEach(w=>{
+  const saved=lsGet('widget-h:'+w.id);
+  if(saved){ w.style.height=saved; }
+  w.addEventListener('resize',()=>{
+    try{ localStorage.setItem('widget-h:'+w.id, w.style.height); }catch(e){}
+  });
+});
 function appendChat(role, text){
   const log=document.getElementById('chatLog');
   if(!log) return;
