@@ -90,5 +90,5 @@ def clear_pattern(pattern: str) -> int:
         return 0
 
 
-def cache_key(prefix: str, *parts: str, tenant_id: str = "default") -> str:
-    return f"{prefix}:{tenant_id}:{':'.join(parts)}"
+def cache_key(prefix: str, *parts: str) -> str:
+    return f"{prefix}:{':'.join(parts)}"
