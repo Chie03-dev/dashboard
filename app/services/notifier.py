@@ -3,6 +3,7 @@ import smtplib
 from email.message import EmailMessage
 
 import httpx
+import requests
 
 from app.config import (
     NTFY_URL,
@@ -40,7 +41,7 @@ def _ntfy(title, body):
     if not NTFY_URL:
         return
     try:
-        httpx.post(NTFY_URL, content=body, headers={"Title": title}, timeout=10)
+        requests.post(NTFY_URL, content=body, headers={"Title": title}, timeout=10)
     except Exception:
         logger.error("ntfy push failed")
 

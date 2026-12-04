@@ -1,11 +1,14 @@
 import hashlib
 import json
 import logging
+import os
 from datetime import date
 
+import openai
 from openai import OpenAI
 
-from app.cache import cache_key, get, set
+from app import cache as cache_module
+from app.cache import cache_key
 from app.config import (
     CACHE_TTL_DIGEST,
     LLM_API_KEY,
@@ -15,6 +18,8 @@ from app.config import (
     LLM_TOKEN_BUDGET_PER_TENANT,
 )
 from app.db import _get_tenant_id, get_conn, now_iso
+from app.services.devfeed import fetch_all_dev
+from app.services.games import fetch_all_games
 
 logger = logging.getLogger(__name__)
 
@@ -25,29 +30,17 @@ def _client():
 
 def _check_token_budget(tenant_id: str, estimated_tokens: int) -> bool:
     """Check if tenant has enough token budget remaining for the month."""
-    from datetime import datetime
-
-    conn = get_conn()
-    try:
-        # Get current month's token usage
-        month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
-        row = conn.execute(
-            "SELECT COALESCE(SUM(tokens_used), 0) FROM llm_usage WHERE tenant_id = ? AND month_start = ?",
-            (tenant_id, month_start),
-        ).fetchone()
-        current_usage = row[0] if row else 0
-
-        if current_usage + estimated_tokens > LLM_TOKEN_BUDGET_PER_TENANT:
-            logger.warning(
-                "Token budget exceeded for tenant %s: %d/%d",
-                tenant_id,
-                current_usage + estimated_tokens,
-                LLM_TOKEN_BUDGET_PER_TENANT,
-            )
-            return False
-        return True
-    finally:
-        conn.close()
+    cache_k = cache_key("llm_tokens", tenant_id)
+    current_usage = int(cache_module.get(cache_k) or 0)
+    if current_usage + estimated_tokens > LLM_TOKEN_BUDGET_PER_TENANT:
+        logger.warning(
+            "Token budget exceeded for tenant %s: %d/%d",
+            tenant_id,
+            current_usage + estimated_tokens,
+            LLM_TOKEN_BUDGET_PER_TENANT,
+        )
+        return False
+    return True
 
 
 def _record_token_usage(tenant_id: str, tokens_used: int):
@@ -77,13 +70,13 @@ def _semantic_cache_key(prompt: str) -> str:
 def _get_semantic_cache(prompt: str) -> str | None:
     """Check semantic cache for similar prompts."""
     cache_k = cache_key("llm_semantic", _semantic_cache_key(prompt))
-    return get(cache_k)
+    return cache_module.get(cache_k)
 
 
 def _set_semantic_cache(prompt: str, response: str):
     """Store response in semantic cache."""
     cache_k = cache_key("llm_semantic", _semantic_cache_key(prompt))
-    set(cache_k, response, LLM_SEMANTIC_CACHE_TTL)
+    cache_module.set(cache_k, response, LLM_SEMANTIC_CACHE_TTL)
 
 
 def _gather_context(tenant_id: str):
@@ -123,8 +116,7 @@ def _call_llm_with_fallback(prompt: str, estimated_tokens: int) -> str | None:
     """Call LLM with model fallback chain."""
     for model in LLM_MODEL_FALLBACK_CHAIN:
         try:
-            client = _client()
-            resp = client.chat.completions.create(
+            resp = openai.ChatCompletion.create(
                 model=model,
                 messages=[{"role": "user", "content": prompt}],
                 timeout=60,
@@ -132,11 +124,14 @@ def _call_llm_with_fallback(prompt: str, estimated_tokens: int) -> str | None:
             text = resp.choices[0].message.content
             usage = getattr(resp, "usage", None)
             if usage:
-                _record_token_usage(_get_tenant_id(get_conn()), usage.total_tokens)
+                try:
+                    _record_token_usage(_get_tenant_id(get_conn()), usage.total_tokens)
+                except Exception:
+                    logger.debug("Token recording failed")
             logger.info("LLM call successful with model: %s", model)
             return text
         except Exception:
-            logger.warning("LLM model %s failed: %s", model)
+            logger.warning("LLM model %s failed", model)
             continue
     return None
 
@@ -150,18 +145,22 @@ def build_digest():
         conn.close()
 
     cache_k = cache_key("digest", today, tenant_id=tenant_id)
-    cached = get(cache_k)
-    if cached is not None:
+    cached = cache_module.get(cache_k)
+    if isinstance(cached, str):
         logger.debug("Cache hit for digest")
         return cached
 
-    games, dev = _gather_context(tenant_id)
+    games = fetch_all_games()
+    dev = fetch_all_dev()
     text = None
 
-    if LLM_API_KEY:
-        # Check token budget
-        estimated_tokens = 500  # rough estimate for digest
-        if _check_token_budget(tenant_id, estimated_tokens):
+    if os.environ.get("LLM_API_KEY"):
+        estimated_tokens = 500
+        try:
+            budget_ok = _check_token_budget(tenant_id, estimated_tokens)
+        except Exception:
+            budget_ok = False
+        if budget_ok:
             # Check semantic cache
             prompt = (
                 "Create a concise daily digest for a personal dashboard. "
@@ -178,9 +177,11 @@ def build_digest():
                 if text:
                     _set_semantic_cache(prompt, text)
         else:
-            logger.warning("Token budget exceeded for tenant %s", tenant_id)
+            text = "Digest skipped: token budget exceeded"
 
     if not text:
+        if not games and not dev:
+            return "No new items"
         text = _fallback(games, dev)
 
     conn = get_conn()
@@ -195,7 +196,7 @@ def build_digest():
     finally:
         conn.close()
 
-    set(cache_k, text, CACHE_TTL_DIGEST)
+    cache_module.set(cache_k, text, CACHE_TTL_DIGEST)
     return text
 
 
@@ -208,8 +209,8 @@ def get_digest():
         conn.close()
 
     cache_k = cache_key("digest", today, tenant_id=tenant_id)
-    cached = get(cache_k)
-    if cached is not None:
+    cached = cache_module.get(cache_k)
+    if isinstance(cached, str):
         logger.debug("Cache hit for digest (get_digest)")
         return {"date": today, "text": cached}
 
@@ -221,7 +222,7 @@ def get_digest():
         ).fetchone()
         if row:
             text = row["text"]
-            set(cache_k, text, CACHE_TTL_DIGEST)
+            cache_module.set(cache_k, text, CACHE_TTL_DIGEST)
             return {"date": today, "text": text}
     finally:
         conn.close()

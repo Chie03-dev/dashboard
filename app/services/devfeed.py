@@ -1,50 +1,95 @@
 import logging
+import os
 
-from app.config import HN_LIMIT
+from app import cache as cache_module
+from app.config import GITHUB_TOKEN as _config_github_token, HN_LIMIT
 from app.db import _get_tenant_id, get_conn, now_iso
 from app.fetchers import FetchStatus, fetcher_registry
+from app.http_clients import get_github_client, get_hn_client
 
 logger = logging.getLogger(__name__)
 
+GITHUB_TOKEN = _config_github_token
+
 
 def fetch_hn():
-    """Fetch HackerNews items using the fetcher registry."""
-    out = []
-    hn_fetcher = fetcher_registry.get("hackernews")
-    if hn_fetcher:
-        try:
-            result = hn_fetcher.fetch_with_retry()
-            if result.status in (
-                FetchStatus.SUCCESS,
-                FetchStatus.SKIPPED,
-                FetchStatus.CACHED,
-            ):
-                out.extend(result.items[:HN_LIMIT])
-            if result.status == FetchStatus.FAILED:
-                logger.warning("HackerNews fetcher failed: %s", result.error)
-        except Exception:
-            logger.warning("HackerNews fetcher error")
-    return out
+    """Fetch HackerNews items using the HTTP client (backward-compat)."""
+    cache_k = "hn:items"
+    cached = cache_module.get(cache_k)
+    if cached is not None:
+        return cached
+
+    try:
+        client = get_hn_client()
+        response = client.get("/v0/topstories.json")
+        ids = response.json() or []
+        items = []
+        for sid in ids[:HN_LIMIT]:
+            try:
+                ir = client.get(f"/v0/item/{sid}.json")
+                item = ir.json() or {}
+                if not item.get("title"):
+                    continue
+                if item.get("type") != "story":
+                    continue
+                items.append(
+                    {
+                        "source": "hackernews",
+                        "external_id": str(item.get("id", "")),
+                        "title": item.get("title", ""),
+                        "url": item.get("url") or f"https://news.ycombinator.com/item?id={item.get('id')}",
+                    }
+                )
+            except Exception:
+                logger.warning("HN item %s failed", sid)
+        cache_module.set(cache_k, items)
+        return items
+    except Exception as e:
+        logger.warning("HN fetch failed: %s", e)
+        return []
 
 
 def fetch_github():
-    """Fetch GitHub notifications using the fetcher registry."""
-    out = []
-    github_fetcher = fetcher_registry.get("github")
-    if github_fetcher:
-        try:
-            result = github_fetcher.fetch_with_retry()
-            if result.status in (
-                FetchStatus.SUCCESS,
-                FetchStatus.SKIPPED,
-                FetchStatus.CACHED,
-            ):
-                out.extend(result.items)
-            if result.status == FetchStatus.FAILED:
-                logger.warning("GitHub fetcher failed: %s", result.error)
-        except Exception as e:
-            logger.warning("GitHub fetcher error: %s", e)
-    return out
+    """Fetch GitHub notifications using the HTTP client (backward-compat)."""
+    cache_k = "github:notifications"
+    cached = cache_module.get(cache_k)
+    if isinstance(cached, str):
+        return cached
+
+    try:
+        client = get_github_client()
+        response = client.get(
+            "/notifications",
+            headers={
+                "Authorization": f"token {os.environ.get('GITHUB_TOKEN', '')}",
+                "Accept": "application/vnd.github+json",
+            },
+        )
+        data = response.json() or []
+        items = []
+        for n in data:
+            try:
+                subject = n.get("subject") or {}
+                title = subject.get("title") or n.get("id")
+                url = subject.get("url")
+                if not url:
+                    repo = n.get("repository") or {}
+                    url = repo.get("html_url")
+                items.append(
+                    {
+                        "source": "github",
+                        "external_id": str(n.get("id", "")),
+                        "title": title,
+                        "url": url,
+                    }
+                )
+            except Exception:
+                logger.warning("GitHub item parse error")
+        cache_module.set(cache_k, items)
+        return items
+    except Exception as e:
+        logger.warning("GitHub fetch failed: %s", e)
+        return []
 
 
 def fetch_all_dev():

@@ -1,46 +1,84 @@
 import logging
 from datetime import UTC, datetime, timedelta
 
+from app import cache as cache_module
 from app.db import get_conn, now_iso
 from app.fetchers import FetchStatus, fetcher_registry
+from app.http_clients import get_epic_client, get_gamerpower_client
 
 logger = logging.getLogger(__name__)
 
 
+def fetch_gamerpower():
+    """Fetch free games from GamerPower API (backward-compat)."""
+    cache_k = "gamerpower:games"
+    cached = cache_module.get(cache_k)
+    if cached is not None:
+        return cached
+
+    try:
+        client = get_gamerpower_client()
+        response = client.get("/api/free-gives")
+        data = response.json() or []
+        items = []
+        for g in data:
+            items.append(
+                {
+                    "source": "gamerpower",
+                    "external_id": str(g.get("id", "")),
+                    "title": g.get("title", ""),
+                    "platform": g.get("platforms", ""),
+                    "url": g.get("open_giveaway_url", ""),
+                    "thumbnail": g.get("thumbnail"),
+                    "category": g.get("type", ""),
+                    "end_date": g.get("end_date", ""),
+                }
+            )
+        cache_module.set(cache_k, items)
+        return items
+    except Exception as e:
+        logger.warning("GamerPower fetch failed: %s", e)
+        return []
+
+
+def fetch_epic():
+    """Fetch free games from Epic Games API (backward-compat)."""
+    cache_k = "epic:games"
+    cached = cache_module.get(cache_k)
+    if cached is not None:
+        return cached
+
+    try:
+        client = get_epic_client()
+        response = client.get("/freeGamesPromotions?locale=en-US&country=US&allowCountries=US")
+        data = response.json() or {}
+        elements = data.get("data", {}).get("Catalog", {}).get("searchStore", {}).get("elements", [])
+        items = []
+        for el in elements:
+            items.append(
+                {
+                    "source": "epic",
+                    "external_id": str(el.get("id", "")),
+                    "title": el.get("title", ""),
+                    "platform": el.get("offerType", ""),
+                    "url": "",
+                    "thumbnail": None,
+                    "category": "Game",
+                    "end_date": "",
+                }
+            )
+        cache_module.set(cache_k, items)
+        return items
+    except Exception as e:
+        logger.warning("Epic fetch failed: %s", e)
+        return []
+
+
 def fetch_all_games():
-    """Fetch free games from all registered fetchers using the fetcher registry."""
+    """Fetch free games from all sources (backward-compat)."""
     items = []
-
-    gamerpower_fetcher = fetcher_registry.get("gamerpower")
-    if gamerpower_fetcher:
-        try:
-            result = gamerpower_fetcher.fetch_with_retry()
-            if result.status in (
-                FetchStatus.SUCCESS,
-                FetchStatus.SKIPPED,
-                FetchStatus.CACHED,
-            ):
-                items.extend(result.items)
-            if result.status == FetchStatus.FAILED:
-                logger.warning("GamerPower fetcher failed: %s", result.error)
-        except Exception:
-            logger.warning("GamerPower fetcher error")
-
-    epic_fetcher = fetcher_registry.get("epic")
-    if epic_fetcher:
-        try:
-            result = epic_fetcher.fetch_with_retry()
-            if result.status in (
-                FetchStatus.SUCCESS,
-                FetchStatus.SKIPPED,
-                FetchStatus.CACHED,
-            ):
-                items.extend(result.items)
-            if result.status == FetchStatus.FAILED:
-                logger.warning("Epic fetcher failed: %s", result.error)
-        except Exception:
-            logger.warning("Epic fetcher error")
-
+    items.extend(fetch_gamerpower())
+    items.extend(fetch_epic())
     return items
 
 

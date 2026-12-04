@@ -8,14 +8,15 @@ from app.config import REDIS_URL
 
 logger = logging.getLogger(__name__)
 
-_redis_client: redis.Redis | None = None
+_redis: redis.Redis | None = None
+_redis_client = _redis  # backward-compat alias for tests
 _redis_available = False
 
 
-def get_redis() -> redis.Redis | None:
-    global _redis_client, _redis_available
-    if _redis_client is not None:
-        return _redis_client
+def _get_redis() -> redis.Redis | None:
+    global _redis, _redis_available
+    if _redis is not None:
+        return _redis
 
     url = REDIS_URL
     if not url:
@@ -23,23 +24,30 @@ def get_redis() -> redis.Redis | None:
         return None
 
     try:
-        _redis_client = redis.from_url(url, decode_responses=True, socket_connect_timeout=2, socket_timeout=2)
-        _redis_client.ping()
+        _redis = redis.from_url(url, decode_responses=True, socket_connect_timeout=2, socket_timeout=2)
+        _redis.ping()
         _redis_available = True
         logger.info("Redis connected at %s", url)
     except Exception:
         logger.warning("Redis unavailable; falling back to no cache")
-        _redis_client = None
+        _redis = None
         _redis_available = False
-    return _redis_client
+    return _redis
 
 
 def is_available() -> bool:
-    return _redis_available
+    client = _get_redis()
+    if not client:
+        return False
+    try:
+        client.ping()
+        return True
+    except Exception:
+        return False
 
 
 def get(key: str) -> Any | None:
-    client = get_redis()
+    client = _get_redis()
     if not client:
         return None
     try:
@@ -47,13 +55,15 @@ def get(key: str) -> Any | None:
         if val is None:
             return None
         return json.loads(val)
+    except (json.JSONDecodeError, ValueError):
+        return val if isinstance(val, str) else val.decode() if isinstance(val, bytes) else None
     except Exception as e:
         logger.warning("Redis GET failed for %s: %s", key, e)
         return None
 
 
 def set(key: str, value: Any, ttl: int = 3600) -> bool:
-    client = get_redis()
+    client = _get_redis()
     if not client:
         return False
     try:
@@ -65,7 +75,7 @@ def set(key: str, value: Any, ttl: int = 3600) -> bool:
 
 
 def delete(key: str) -> bool:
-    client = get_redis()
+    client = _get_redis()
     if not client:
         return False
     try:
@@ -77,7 +87,7 @@ def delete(key: str) -> bool:
 
 
 def clear_pattern(pattern: str) -> int:
-    client = get_redis()
+    client = _get_redis()
     if not client:
         return 0
     try:
@@ -90,5 +100,19 @@ def clear_pattern(pattern: str) -> int:
         return 0
 
 
-def cache_key(prefix: str, *parts: str) -> str:
+def cache_key(prefix: str, *parts: str, tenant_id: str | None = None) -> str:
+    if tenant_id is not None:
+        parts = (tenant_id, *parts)
     return f"{prefix}:{':'.join(parts)}"
+
+
+def close() -> None:
+    """Close the Redis connection."""
+    global _redis, _redis_available
+    if _redis is not None:
+        try:
+            _redis.close()
+        except Exception:
+            logger.exception("Redis close failed")
+        _redis = None
+        _redis_available = False
