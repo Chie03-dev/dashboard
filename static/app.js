@@ -16,6 +16,12 @@ function esc(s){
   return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+async function fetchJSON(path){
+  const r=await fetch(path,{credentials:'include'});
+  if(!r.ok) throw new Error(r.statusText);
+  return r.json();
+}
+
 function showToast(msg, type='info'){
   const container=document.getElementById('toastContainer');
   if(!container) return;
