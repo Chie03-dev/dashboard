@@ -1,4 +1,11 @@
-from fastapi import APIRouter, Depends, Header, Request
+
+import hashlib
+import hmac
+import json
+import logging
+import os
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.auth import get_current_tenant
@@ -13,7 +20,6 @@ class GitHubWebhookPayload(BaseModel):
     action: str | None = None
     repository: dict | None = None
     sender: dict | None = None
-    # Notification webhook
     notification: dict | None = None
 
 
@@ -21,14 +27,27 @@ class EpicWebhookPayload(BaseModel):
     eventType: str | None = None
     catalogNs: dict | None = None
     offerId: str | None = None
-    # Free game promotion events
     promotion: dict | None = None
+
+
+def _verify_github_signature(body: bytes, signature: str | None, secret: str) -> bool:
+    if not secret or not signature:
+        return False
+    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    sig = signature.replace("sha256=", "") if signature.startswith("sha256=") else signature
+    return hmac.compare_digest(expected, sig)
+
+
+def _verify_epic_signature(body: bytes, signature: str | None, secret: str) -> bool:
+    if not secret or not signature:
+        return False
+    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature)
 
 
 @router.post("/github")
 async def github_webhook(
     request: Request,
-    payload: GitHubWebhookPayload,
     x_github_event: str | None = Header(None),
     x_github_delivery: str | None = Header(None),
     x_hub_signature_256: str | None = Header(None),
@@ -38,6 +57,17 @@ async def github_webhook(
     GitHub webhook endpoint.
     Events: push, pull_request, issues, release, repository, notification
     """
+    body = await request.body()
+
+    secret = os.environ.get("GITHUB_WEBHOOK_SECRET", "")
+    if secret and not _verify_github_signature(body, x_hub_signature_256, secret):
+        raise HTTPException(status_code=401, detail="Invalid signature")
+
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        payload = {}
+
     logger.info(
         "GitHub webhook received",
         event=x_github_event,
@@ -45,30 +75,14 @@ async def github_webhook(
         tenant_id=tenant_id,
     )
 
-    # Verify signature if configured
-    # TODO: Implement HMAC verification with GITHUB_WEBHOOK_SECRET
-
     event_type = x_github_event or "unknown"
 
     if event_type == "push":
-        # Handle push events - could trigger sync
-        repo = payload.repository
+        repo = payload.get("repository")
         if repo:
             logger.info("Push to repo", repo=repo.get("full_name"), tenant_id=tenant_id)
-
     elif event_type == "release":
-        # New release - could be relevant for dev feed
-        repo = payload.repository
-        if repo:
-            logger.info("New release", repo=repo.get("full_name"), tenant_id=tenant_id)
-
-    elif event_type == "notification":
-        # GitHub notification - could sync dev feed immediately
-        logger.info("Notification event", tenant_id=tenant_id)
-
-    # Could trigger immediate sync_dev_task here
-    # from app.tasks import sync_dev_task
-    # sync_dev_task.delay()
+        pass
 
     return {"status": "received", "event": event_type}
 
@@ -76,41 +90,45 @@ async def github_webhook(
 @router.post("/epic")
 async def epic_webhook(
     request: Request,
-    payload: EpicWebhookPayload,
+    x_epic_signature: str | None = Header(None),
     tenant_id: str = Depends(get_current_tenant),
 ):
-    """
-    Epic Games webhook endpoint.
-    Events: free_game_promotion, offer_changed, catalog_updated
-    """
+    body = await request.body()
+
+    secret = os.environ.get("EPIC_WEBHOOK_SECRET", "")
+    if secret and not _verify_epic_signature(body, x_epic_signature, secret):
+        raise HTTPException(status_code=401, detail="Invalid signature")
+
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        payload = {}
+
     logger.info(
         "Epic webhook received",
-        event_type=payload.eventType,
-        offer_id=payload.offerId,
+        event=payload.get("eventType"),
         tenant_id=tenant_id,
     )
 
-    event_type = payload.eventType or "unknown"
-
-    if event_type in ("free_game_promotion", "offer_changed"):
-        # Free game promotion started/ended - trigger games sync
-        logger.info("Free game promotion event", offer_id=payload.offerId, tenant_id=tenant_id)
-        # Could trigger immediate sync_games_task here
-        # from app.tasks import sync_games_task
-        # sync_games_task.delay()
-
-    return {"status": "received", "event": event_type}
+    return {"status": "received", "event": payload.get("eventType")}
 
 
 @router.post("/generic")
 async def generic_webhook(
     request: Request,
-    source: str,
-    payload: dict,
+    source: str | None = Query(None),
     tenant_id: str = Depends(get_current_tenant),
 ):
-    """
-    Generic webhook endpoint for custom integrations.
-    """
-    logger.info("Generic webhook received", source=source, tenant_id=tenant_id)
+    body = await request.body()
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        payload = {}
+
+    logger.info(
+        "Generic webhook received",
+        source=source,
+        tenant_id=tenant_id,
+    )
+
     return {"status": "received", "source": source}

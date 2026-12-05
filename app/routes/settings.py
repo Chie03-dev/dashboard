@@ -1,9 +1,16 @@
+
+import json
+import logging
 import time
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from app import db as db_module
+from app.auth import get_current_user
 from app.config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -24,7 +31,7 @@ class LLMTestIn(BaseModel):
 
 
 @router.post("/llm/test")
-def test_llm(payload: LLMTestIn):
+def test_llm(payload: LLMTestIn, user: dict = Depends(get_current_user)):
     base_url, api_key, model = _resolve_llm(payload.base_url, payload.api_key, payload.model)
     prompt = (payload.prompt or "Reply with OK.").strip() or "Reply with OK."
     if not api_key:
@@ -50,3 +57,41 @@ def test_llm(payload: LLMTestIn):
     except Exception as e:
         latency_ms = int((time.perf_counter() - start) * 1000)
         return {"ok": False, "latency_ms": latency_ms, "model": model, "error": str(e)}
+
+
+class SettingsIn(BaseModel):
+    settings: dict
+
+
+@router.get("/settings")
+def get_settings(user: dict = Depends(get_current_user)):
+    conn = db_module.get_conn()
+    try:
+        row = conn.execute(
+            "SELECT settings FROM tenants WHERE id = ?",
+            (user.get("tenant_id"),),
+        ).fetchone()
+        if not row:
+            return {"settings": {}}
+        settings_str = row["settings"] if row["settings"] else "{}"
+        try:
+            return {"settings": json.loads(settings_str)}
+        except json.JSONDecodeError:
+            return {"settings": {}}
+    finally:
+        conn.close()
+
+
+@router.put("/settings")
+def update_settings(payload: SettingsIn, user: dict = Depends(get_current_user)):
+    conn = db_module.get_conn()
+    try:
+        settings_json = json.dumps(payload.settings)
+        conn.execute(
+            "UPDATE tenants SET settings = ? WHERE id = ?",
+            (settings_json, user.get("tenant_id")),
+        )
+        conn.commit()
+        return {"ok": True, "settings": payload.settings}
+    finally:
+        conn.close()

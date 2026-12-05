@@ -2,8 +2,9 @@ import logging
 import os
 
 from app import cache as cache_module
+from app import db as db_module
 from app.config import GITHUB_TOKEN as _config_github_token, HN_LIMIT
-from app.db import _get_tenant_id, get_conn, now_iso
+from app.db import _get_tenant_id, now_iso
 from app.fetchers import FetchStatus, fetcher_registry
 from app.http_clients import get_github_client, get_hn_client
 
@@ -98,7 +99,7 @@ def fetch_all_dev():
 
 def sync_dev():
     items = fetch_all_dev()
-    conn = get_conn()
+    conn = db_module.get_conn()
     try:
         tenant_id = _get_tenant_id(conn)
         for it in items:

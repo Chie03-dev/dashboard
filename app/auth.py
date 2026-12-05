@@ -1,11 +1,13 @@
+import base64
+import hashlib
 import logging
+import os
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 
 from app.config import (
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES,
@@ -16,8 +18,6 @@ from app.config import (
 
 logger = logging.getLogger(__name__)
 
-pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
-
 current_tenant_id_var: ContextVar[str | None] = ContextVar("current_tenant_id", default=None)
 current_user_id_var: ContextVar[str | None] = ContextVar("current_user_id", default=None)
 
@@ -25,11 +25,21 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=Fals
 
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    salt = base64.b64encode(os.urandom(16)).decode()
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 100000)
+    return f"pbkdf2_sha256${salt}${base64.b64encode(dk).decode()}"
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        parts = hashed_password.split("$")
+        if parts[0] != "pbkdf2_sha256" or len(parts) != 3:
+            return False
+        _, salt, dk_b64 = parts
+        dk = hashlib.pbkdf2_hmac("sha256", plain_password.encode(), salt.encode(), 100000)
+        return dk == base64.b64decode(dk_b64)
+    except Exception:
+        return False
 
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:

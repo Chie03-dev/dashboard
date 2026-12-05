@@ -8,6 +8,7 @@ import openai
 from openai import OpenAI
 
 from app import cache as cache_module
+from app import db as db_module
 from app.cache import cache_key
 from app.config import (
     CACHE_TTL_DIGEST,
@@ -47,7 +48,7 @@ def _record_token_usage(tenant_id: str, tokens_used: int):
     """Record token usage for budget tracking."""
     from datetime import datetime
 
-    conn = get_conn()
+    conn = db_module.get_conn()
     try:
         month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
         conn.execute(
@@ -80,7 +81,7 @@ def _set_semantic_cache(prompt: str, response: str):
 
 
 def _gather_context(tenant_id: str):
-    conn = get_conn()
+    conn = db_module.get_conn()
     try:
         games = [
             dict(r)
@@ -125,7 +126,7 @@ def _call_llm_with_fallback(prompt: str, estimated_tokens: int) -> str | None:
             usage = getattr(resp, "usage", None)
             if usage:
                 try:
-                    _record_token_usage(_get_tenant_id(get_conn()), usage.total_tokens)
+                    _record_token_usage(_get_tenant_id(db_module.get_conn()), usage.total_tokens)
                 except Exception:
                     logger.debug("Token recording failed")
             logger.info("LLM call successful with model: %s", model)
@@ -138,7 +139,7 @@ def _call_llm_with_fallback(prompt: str, estimated_tokens: int) -> str | None:
 
 def build_digest():
     today = date.today().isoformat()
-    conn = get_conn()
+    conn = db_module.get_conn()
     try:
         tenant_id = _get_tenant_id(conn)
     finally:
@@ -184,7 +185,7 @@ def build_digest():
             return "No new items"
         text = _fallback(games, dev)
 
-    conn = get_conn()
+    conn = db_module.get_conn()
     try:
         conn.execute(
             """INSERT INTO digests (tenant_id, date, text, created_at) 
@@ -202,7 +203,7 @@ def build_digest():
 
 def get_digest():
     today = date.today().isoformat()
-    conn = get_conn()
+    conn = db_module.get_conn()
     try:
         tenant_id = _get_tenant_id(conn)
     finally:
@@ -214,7 +215,7 @@ def get_digest():
         logger.debug("Cache hit for digest (get_digest)")
         return {"date": today, "text": cached}
 
-    conn = get_conn()
+    conn = db_module.get_conn()
     try:
         row = conn.execute(
             "SELECT text FROM digests WHERE tenant_id = ? AND date = ?",

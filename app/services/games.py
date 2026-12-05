@@ -2,8 +2,9 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 from app import cache as cache_module
-from app.db import get_conn, now_iso
+from app import db as db_module
 from app.fetchers import FetchStatus, fetcher_registry
+from app.db import now_iso
 from app.http_clients import get_epic_client, get_gamerpower_client
 
 logger = logging.getLogger(__name__)
@@ -103,7 +104,7 @@ def sync_games():
     from app.services import notifier
 
     items = fetch_all_games()
-    conn = get_conn()
+    conn = db_module.get_conn()
     new_items = []
     try:
         tenant_id = _get_tenant_id(conn)
@@ -157,7 +158,7 @@ def sync_games():
             logger.error("notify_new_game failed")
         # mark notified
         try:
-            conn = get_conn()
+            conn = db_module.get_conn()
             try:
                 conn.execute(
                     "UPDATE games SET notified_at=? WHERE tenant_id = ? AND source=? AND external_id=?",
@@ -171,7 +172,7 @@ def sync_games():
 
     # wishlist matches
     try:
-        conn = get_conn()
+        conn = db_module.get_conn()
         try:
             names = [
                 r["name"]
@@ -234,7 +235,7 @@ def _send_reminders(tenant_id: str):
     from app.config import REMINDER_HOURS
     from app.services import notifier
 
-    conn = get_conn()
+    conn = db_module.get_conn()
     try:
         rows = conn.execute(
             "SELECT source, external_id, title, platform, url, end_date, reminder_sent_at FROM games WHERE tenant_id = ? AND reminder_sent_at IS NULL",
@@ -267,7 +268,7 @@ def _send_reminders(tenant_id: str):
             to_mark.append((row["source"], row["external_id"]))
 
     if to_mark:
-        conn = get_conn()
+        conn = db_module.get_conn()
         try:
             for source, external_id in to_mark:
                 conn.execute(

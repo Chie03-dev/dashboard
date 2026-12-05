@@ -52,6 +52,9 @@ def mock_db():
     with patch("app.db.get_conn") as mock_get_conn:
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
+        mock_cursor.fetchone.return_value = MagicMock()
+        mock_cursor.fetchone.return_value.__getitem__.side_effect = lambda k: "default-id"
+        mock_cursor.fetchall.return_value = []
         mock_conn.cursor.return_value = mock_cursor
         mock_conn.execute.return_value = mock_cursor
         mock_conn.commit = MagicMock()
