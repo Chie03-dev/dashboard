@@ -31,7 +31,7 @@ function empty(el, msg){
 
 function imgTag(src, alt){
   if(!src) return '';
-  return `<div class="thumb"><img src="${esc(src)}" alt="${esc(alt||'')}" decoding="async" loading="lazy" onerror="this.parentElement.classList.add('thumb--broken')" /></div>`;
+  return `<div class="thumb"><img src="${esc(src)}" alt="${esc(alt||'')}" decoding="async" loading="lazy" onerror="this.parentElement.classList.add('thumb--broken');this.style.display='none';" /><span class="thumb-fallback" style="display:none;align-items:center;justify-content:center;width:100%;height:100%;color:var(--muted);font-size:.7rem;">Image unavailable</span></div>`;
 }
 
 function showToast(message, type='info'){

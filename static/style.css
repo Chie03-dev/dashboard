@@ -182,6 +182,7 @@ select:focus, input:focus { outline: none; border-color: var(--accent); box-shad
 .thumb { aspect-ratio: 16 / 9; background: var(--bg-2); overflow: hidden; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb--broken img { display: none; }
+.thumb--broken .thumb-fallback { display: flex; }
 .card__body { padding: .75rem; display: flex; flex-direction: column; gap: .4rem; flex: 1; }
 .card h3 {
   margin: 0;
