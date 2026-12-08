@@ -471,6 +471,24 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   gap: 1rem;
   align-items: start;
 }
+
+/* Mobile grid and touch targets */
+.btn, input, select, textarea { min-height: 44px; }
+@media (max-width: 560px) {
+  .grid { grid-template-columns: 1fr; }
+  .brand__sub { display: none; }
+  .card__body { padding: .85rem; }
+  .feed__item { flex-direction: column; align-items: stretch; gap: .4rem; }
+  .widget__controls { flex-direction: column; align-items: stretch; }
+  .widget__controls .field { width: 100%; }
+  .widget__controls input, .widget__controls select { width: 100%; min-height: 44px; font-size: 1rem; }
+  .side-menu { width: 100%; max-width: 100%; }
+  .page { padding: 0.75rem 1rem 1.5rem; }
+  .widgets { padding: 0.75rem 1rem 1.5rem; }
+}
+@media (max-width: 900px) and (min-width: 561px) {
+  .grid { grid-template-columns: repeat(2, 1fr); }
+}
 .settings-section { max-width: none; }
 .settings-section .field { margin-bottom: .6rem; }
 .settings-section textarea {
