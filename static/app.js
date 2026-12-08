@@ -196,10 +196,10 @@ async function loadDigest(){
 }
 
 async function loadWishlist(){
+  const el=document.getElementById('wishlist');
+  skeletonLines(el, 3);
   let items=[];
   try { items=await fetchJSON('/api/wishlist'); } catch(e){ items=[]; }
-  skeletonLines(document.getElementById('wishlist'), 3);
-  const el=document.getElementById('wishlist');
   el.innerHTML='';
     if(!items.length){ empty(el,'No wishlist items'); return; }
     for(const it of items){
