@@ -519,3 +519,14 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .settings-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .75rem; }
 .settings-checklist { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .35rem; }
 .settings-checklist label { display: flex; align-items: center; gap: .4rem; font-size: .9rem; color: var(--text); text-transform: none; letter-spacing: 0; }
+
+/* Print styles */
+@media print {
+  .site-header, .side-menu, .menu-overlay, .menuToggle, .themeToggle, #menuToggle, #themeToggle,
+  .widget__controls, .chat-form, .wish-form, .weather-form, .view-all, .toast-container,
+  #w-chat, #w-wishlist, #w-weather, #w-youtube, #w-email, #w-steam { display: none !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .card, .widget, .feed__item { border: 1px solid #000 !important; box-shadow: none !important; background: #fff !important; }
+  .page, .widgets { max-width: none; padding: 0; }
+  a { text-decoration: underline; color: #000 !important; }
+}
