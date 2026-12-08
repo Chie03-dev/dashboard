@@ -191,7 +191,7 @@ async function loadDigest(){
     const d=await fetchJSON('/api/digest');
     document.getElementById('digest').textContent=d.text||'';
   } catch(e){
-    document.getElementById('digest').textContent='Unable to load digest.';
+    document.getElementById('digest').innerHTML='Unable to load digest. <button class="btn btn--ghost" style="font-size:.8rem;margin-left:.5rem;" onclick="loadDigest()">Retry</button>';
   }
 }
 
@@ -199,7 +199,7 @@ async function loadWishlist(){
   const el=document.getElementById('wishlist');
   skeletonLines(el, 3);
   let items=[];
-  try { items=await fetchJSON('/api/wishlist'); } catch(e){ items=[]; }
+  try { items=await fetchJSON('/api/wishlist'); } catch(e){ items=[]; empty(el,'Unable to load wishlist', 'loadWishlist()'); return; }
   el.innerHTML='';
     if(!items.length){ empty(el,'No wishlist items'); return; }
     for(const it of items){
