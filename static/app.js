@@ -277,6 +277,49 @@ document.querySelectorAll('#widgets .widget').forEach(w=>{
     try{ localStorage.setItem('widget-h:'+w.id, w.style.height); }catch(e){}
   });
 });
+// Widget drag reorder
+(function(){
+  const container=document.getElementById('widgets');
+  if(!container) return;
+  let dragged=null;
+  const savedOrder=lsGet('widget-order');
+  if(savedOrder){
+    try{
+      const order=JSON.parse(savedOrder);
+      order.forEach(id=>{
+        const el=document.getElementById(id);
+        if(el) container.appendChild(el);
+      });
+    }catch(e){}
+  }
+  container.querySelectorAll('.widget').forEach(w=>{ w.draggable=true; });
+  container.addEventListener('dragstart',e=>{
+    if(e.target.classList.contains('widget')){ dragged=e.target; e.target.classList.add('dragging'); }
+  });
+  container.addEventListener('dragend',e=>{
+    if(e.target.classList.contains('widget')){ e.target.classList.remove('dragging'); dragged=null; saveOrder(); }
+  });
+  container.addEventListener('dragover',e=>{
+    e.preventDefault();
+    const afterElement=getDragAfterElement(container,e.clientY);
+    if(dragged){
+      const el=afterElement?container.querySelector(afterElement):null;
+      if(el) container.insertBefore(dragged,el); else container.appendChild(dragged);
+    }
+  });
+  function getDragAfterElement(container,y){
+    const draggables=[...container.querySelectorAll('.widget:not(.dragging)')];
+    return draggables.reduce((closest,child)=>{
+      const box=child.getBoundingClientRect();
+      const offset=y-box.top-box.height/2;
+      if(offset<0&&offset>closest.offset){ return {offset:offset,element:child}; }
+      return closest;
+    },{offset:Number.NEGATIVE_INFINITY}).element;
+  }
+  function saveOrder(){
+    try{ localStorage.setItem('widget-order',JSON.stringify([...container.querySelectorAll('.widget')].map(w=>w.id))); }catch(e){}
+  }
+})();
 function appendChat(role, text){
   const log=document.getElementById('chatLog');
   if(!log) return;
