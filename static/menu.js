@@ -8,6 +8,8 @@ function openMenu(){
   sideMenu.setAttribute('aria-hidden','false');
   if(menuOverlay) menuOverlay.hidden=false;
   if(menuToggle) menuToggle.setAttribute('aria-expanded','true');
+  const focusable=sideMenu.querySelector('a,button');
+  if(focusable) focusable.focus();
 }
 function closeMenu(){
   if(!sideMenu) return;
@@ -15,6 +17,7 @@ function closeMenu(){
   sideMenu.setAttribute('aria-hidden','true');
   if(menuOverlay) menuOverlay.hidden=true;
   if(menuToggle) menuToggle.setAttribute('aria-expanded','false');
+  if(menuToggle) menuToggle.focus();
 }
 if(menuToggle) menuToggle.addEventListener('click', openMenu);
 if(menuClose) menuClose.addEventListener('click', closeMenu);
