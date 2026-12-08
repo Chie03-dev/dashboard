@@ -6,6 +6,20 @@ function esc(s){
   return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+function relativeTime(dateStr){
+  if(!dateStr) return '';
+  const d=new Date(dateStr).getTime();
+  if(isNaN(d)) return '';
+  const diff=Date.now()-d;
+  const sec=Math.floor(diff/1000);
+  if(sec<60) return 'just now';
+  const min=Math.floor(sec/60);
+  if(min<60) return min+'m ago';
+  const h=Math.floor(min/60);
+  if(h<24) return h+'h ago';
+  return Math.floor(h/24)+'d ago';
+}
+
 function skeletonLines(el, n){
   el.innerHTML = Array.from({length:n}).map(()=>'<div class="skeleton skeleton--line"></div>').join('');
 }
@@ -70,7 +84,8 @@ function renderDev(){
     const li=document.createElement('li');
     li.className='feed__item';
     const source = (it.source || '').replace('_', ' ');
-    li.innerHTML=`<a href="${esc(it.url||'#')}" target="_blank" rel="noopener">${esc(it.title)}</a> <span class="badge badge--source">${esc(source)}</span>`;
+    const time = relativeTime(it.published || it.date || it.created_at);
+    li.innerHTML=`<a href="${esc(it.url||'#')}" target="_blank" rel="noopener">${esc(it.title)}</a> <span class="badge badge--source">${esc(source)}</span> ${time?`<span class="badge badge--time">${esc(time)}</span>`:''}`;
     el.appendChild(li);
   }
 }

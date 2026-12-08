@@ -6,6 +6,20 @@ function esc(s){
   return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+function relativeTime(dateStr){
+  if(!dateStr) return '';
+  const d=new Date(dateStr).getTime();
+  if(isNaN(d)) return '';
+  const diff=Date.now()-d;
+  const sec=Math.floor(diff/1000);
+  if(sec<60) return 'just now';
+  const min=Math.floor(sec/60);
+  if(min<60) return min+'m ago';
+  const h=Math.floor(min/60);
+  if(h<24) return h+'h ago';
+  return Math.floor(h/24)+'d ago';
+}
+
 function skeletonCards(el, n){
   el.innerHTML = Array.from({length:n}).map(()=>'<div class="card skeleton skeleton--card"></div>').join('');
 }
@@ -78,7 +92,7 @@ function renderDeals(){
     card.innerHTML=`${imgTag(d.thumb,d.title)}
       <div class="card__body">
         <h3>${esc(d.title)}</h3>
-        <div class="meta">$${esc(d.salePrice)} <span class="strike">$${esc(d.normalPrice)}</span></div>
+        <div class="meta">$${esc(d.salePrice)} <span class="strike">$${esc(d.normalPrice)}</span> ${relativeTime(d.created_at||d.date)?`<span class="badge">${relativeTime(d.created_at||d.date)}</span>`:''}</div>
         <div class="card__foot">
           ${pct?`<span class="chip chip--accent">${pct}% off</span>`:''}
           <a class="link" href="${esc(d.url||'#')}" target="_blank" rel="noopener">Open</a>
