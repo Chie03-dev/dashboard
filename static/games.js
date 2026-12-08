@@ -73,6 +73,7 @@ function initTheme(){
 }
 
 let allGames=[];
+let gameSearch='';
 async function loadGames(){
   const el = document.getElementById('games');
   if(!el) return;
@@ -96,7 +97,12 @@ async function loadGames(){
 function renderGames(){
   const mode=document.getElementById('gameSort')?.value || 'created';
   const cat=document.getElementById('catFilter')?.value || '';
-  const filtered=cat?allGames.filter(g=>g.category===cat):allGames;
+  let filtered=allGames;
+  if(cat) filtered=filtered.filter(g=>g.category===cat);
+  if(gameSearch){
+    const q=gameSearch.toLowerCase();
+    filtered=filtered.filter(g=>String(g.title||'').toLowerCase().includes(q) || String(g.category||'').toLowerCase().includes(q));
+  }
   const sorted=[...filtered].sort((a,b)=>{
     if(mode==='platform') return String(a.platform||'').localeCompare(String(b.platform||''));
     if(mode==='end'){ const ta=a.end_date?new Date(a.end_date).getTime():Infinity; const tb=b.end_date?new Date(b.end_date).getTime():Infinity; return ta-tb; }
@@ -134,5 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('gameSort')?.addEventListener('change', renderGames);
   document.getElementById('catFilter')?.addEventListener('change', renderGames);
+  const gameSearchInput=document.getElementById('gameSearch');
+  if(gameSearchInput) gameSearchInput.addEventListener('input', e=>{ gameSearch=e.target.value; renderGames(); });
   loadGames();
 });

@@ -49,15 +49,29 @@ function initTheme(){
   setTheme(theme);
 }
 
+let allDeals=[];
+let dealSearch='';
 async function loadDeals(){
   const el = document.getElementById('deals');
   if(!el) return;
   skeletonCards(el, 6);
   let items=[];
   try { items=await fetchJSON('/api/deals'); } catch(e){ items=[]; showToast('Failed to load deals', 'error'); }
+  allDeals=items;
+  renderDeals();
+}
+
+function renderDeals(){
+  const el = document.getElementById('deals');
+  if(!el) return;
   el.innerHTML='';
-  if(!items.length){ empty(el,'No deals available'); return; }
-  for(const d of items){
+  let filtered=allDeals;
+  if(dealSearch){
+    const q=dealSearch.toLowerCase();
+    filtered=filtered.filter(d=>String(d.title||'').toLowerCase().includes(q));
+  }
+  if(!filtered.length){ empty(el,'No deals available'); return; }
+  for(const d of filtered){
     const card=document.createElement('article');
     card.className='card';
     const pct=Math.round(d.savings||0);
@@ -82,4 +96,6 @@ document.addEventListener('DOMContentLoaded', () => {
     setTheme(current === 'dark' ? 'light' : 'dark');
   });
   loadDeals();
+  const dealSearchInput=document.getElementById('dealSearch');
+  if(dealSearchInput) dealSearchInput.addEventListener('input', e=>{ dealSearch=e.target.value; renderDeals(); });
 });

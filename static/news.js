@@ -44,15 +44,29 @@ function initTheme(){
   setTheme(theme);
 }
 
+let allNews=[];
+let newsSearch='';
 async function loadDev(){
   const el = document.getElementById('dev');
   if(!el) return;
   skeletonLines(el, 8);
   let items=[];
   try { items=await fetchJSON('/api/dev'); } catch(e){ items=[]; showToast('Failed to load news', 'error'); }
+  allNews=items;
+  renderDev();
+}
+
+function renderDev(){
+  const el = document.getElementById('dev');
+  if(!el) return;
   el.innerHTML='';
-  if(!items.length){ empty(el,'No news items'); return; }
-  for(const it of items){
+  let filtered=allNews;
+  if(newsSearch){
+    const q=newsSearch.toLowerCase();
+    filtered=filtered.filter(it=>String(it.title||'').toLowerCase().includes(q));
+  }
+  if(!filtered.length){ empty(el,'No news items'); return; }
+  for(const it of filtered){
     const li=document.createElement('li');
     li.className='feed__item';
     const source = (it.source || '').replace('_', ' ');
@@ -69,4 +83,6 @@ document.addEventListener('DOMContentLoaded', () => {
     setTheme(current === 'dark' ? 'light' : 'dark');
   });
   loadDev();
+  const newsSearchInput=document.getElementById('newsSearch');
+  if(newsSearchInput) newsSearchInput.addEventListener('input', e=>{ newsSearch=e.target.value; renderDev(); });
 });
