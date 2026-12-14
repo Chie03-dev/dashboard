@@ -78,3 +78,23 @@ window.DP = window.DP || {};
   DP.applyWidgetHeight = applyWidgetHeight;
   DP.applyHiddenWidgets = applyHiddenWidgets;
 })();
+
+
+// Scroll reveal (all pages)
+(function(){
+  function init(){
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (document.body.classList.contains('reduce-motion')) return;
+    const targets = document.querySelectorAll('.widget, .card, .feed__item');
+    targets.forEach(t => t.classList.add('reveal'));
+    if (!('IntersectionObserver' in window)) { targets.forEach(t=>t.classList.add('is-visible')); return; }
+    const io = new IntersectionObserver((entries)=>{
+      entries.forEach(e=>{
+        if(e.isIntersecting){ e.target.classList.add('is-visible'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.12 });
+    targets.forEach(t => io.observe(t));
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

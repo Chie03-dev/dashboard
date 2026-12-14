@@ -643,5 +643,19 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   body { background: #fff !important; color: #000 !important; }
   .card, .widget, .feed__item { border: 1px solid #000 !important; box-shadow: none !important; background: #fff !important; }
   .page, .widgets { max-width: none; padding: 0; }
-  a { text-decoration: underline; color: #000 !important; }
+/* Scroll reveal */
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+.reveal.is-visible { opacity: 1; transform: translateY(0); }
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.shimmer {
+  background: linear-gradient(90deg, var(--surface-glass) 25%, var(--surface-glass-strong) 50%, var(--surface-glass) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .shimmer { animation: none; }
 }
