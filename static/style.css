@@ -29,7 +29,7 @@
 
 * { box-sizing: border-box; }
 
-html, body { margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; scroll-behavior: smooth; }
 body {
   font-family: var(--font-body);
   color: var(--text);
@@ -642,8 +642,10 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   .widget__controls, .chat-form, .wish-form, .weather-form, .view-all, .toast-container,
   #w-chat, #w-wishlist, #w-weather, #w-youtube, #w-email, #w-steam { display: none !important; }
   body { background: #fff !important; color: #000 !important; }
-  .card, .widget, .feed__item { border: 1px solid #000 !important; box-shadow: none !important; background: #fff !important; }
+  .glass, .card, .widget, .feed__item { border: 1px solid #000 !important; box-shadow: none !important; background: #fff !important; backdrop-filter: none !important; }
   .page, .widgets { max-width: none; padding: 0; }
+  a { text-decoration: underline; color: #000 !important; }
+}
 /* Scroll reveal */
 .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
 .reveal.is-visible { opacity: 1; transform: translateY(0); }
