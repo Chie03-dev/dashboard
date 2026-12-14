@@ -39,6 +39,7 @@ body {
   overflow-x: hidden;
   font-feature-settings: "kern" 1, "liga" 1;
   -webkit-font-smoothing: antialiased;
+  transition: background .4s ease, color .4s ease;
 }
 body::before {
   content: "";
