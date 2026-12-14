@@ -1,25 +1,30 @@
 :root {
-  --bg: #0a0c10;
-  --bg-2: #10131a;
-  --surface: #151a23;
-  --card: #1b2130;
-  --card-2: #22293a;
-  --text: #f3efe6;
-  --muted: #9aa3b2;
-  --accent: #ff6b3d;
-  --accent-2: #f2c14e;
-  --border: rgba(255,255,255,0.08);
-  --border-strong: rgba(255,255,255,0.16);
-  --radius: 16px;
-  --radius-sm: 10px;
-  --shadow: 0 10px 30px rgba(0,0,0,0.35);
-  --shadow-hover: 0 18px 44px rgba(0,0,0,0.45);
+  --bg: #0e0d0b;
+  --bg-2: #16140f;
+  --surface-glass: rgba(255, 245, 235, 0.06);
+  --surface-glass-strong: rgba(255, 245, 235, 0.10);
+  --glass-border: rgba(255, 245, 235, 0.12);
+  --glass-border-strong: rgba(255, 245, 235, 0.22);
+  --glass-blur: 20px;
+  --glass-saturate: 180%;
+  --text: #f4efe6;
+  --muted: #a8a29a;
+  --accent: #d97757;
+  --accent-soft: rgba(217, 119, 87, 0.18);
+  --accent-2: #8fa88a;
+  --radius: 20px;
+  --radius-sm: 12px;
+  --shadow-glass: 0 8px 32px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+  --shadow-hover: 0 18px 48px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.1);
   --gap: 1rem;
   --space: 1rem;
   --font-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", serif;
   --font-body: "Manrope", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Consolas", monospace;
   --z-header: 20;
+  --bg-gradient: radial-gradient(1200px 700px at 8% -5%, rgba(217,119,87,0.16), transparent 60%),
+    radial-gradient(900px 600px at 92% 0%, rgba(143,168,138,0.10), transparent 60%),
+    #0e0d0b;
 }
 
 * { box-sizing: border-box; }
@@ -28,23 +33,35 @@ html, body { margin: 0; padding: 0; }
 body {
   font-family: var(--font-body);
   color: var(--text);
-  background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(255,107,61,0.12), transparent 60%),
-    radial-gradient(900px 500px at 90% 0%, rgba(242,193,78,0.08), transparent 60%),
-    var(--bg);
+  background: var(--bg-gradient);
   min-height: 100vh;
-  line-height: 1.5;
+  line-height: 1.55;
   overflow-x: hidden;
+  font-feature-settings: "kern" 1, "liga" 1;
+  -webkit-font-smoothing: antialiased;
 }
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   pointer-events: none;
-  opacity: 0.06;
+  opacity: 0.04;
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   z-index: 1;
+}
+
+/* Glass primitive */
+.glass {
+  background: var(--surface-glass);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow: var(--shadow-glass);
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .glass { background: rgba(20, 18, 14, 0.85); }
 }
 
 .site-header {
@@ -415,20 +432,27 @@ select:focus, input:focus { outline: none; border-color: var(--accent); box-shad
 
 /* Theme variants */
 body[data-theme="light"] {
-  --bg: #f7f3ea;
+  --bg: #f6f1e9;
   --bg-2: #efe8dc;
-  --surface: #ffffff;
-  --card: #ffffff;
-  --card-2: #f3eee4;
-  --text: #1b1a17;
-  --muted: #5b564d;
-  --accent: #e85a2a;
-  --accent-2: #b8860b;
-  --border: rgba(0,0,0,0.08);
-  --border-strong: rgba(0,0,0,0.16);
-  --shadow: 0 10px 30px rgba(0,0,0,0.12);
+  --surface-glass: rgba(255, 255, 255, 0.55);
+  --surface-glass-strong: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(60, 40, 20, 0.10);
+  --glass-border-strong: rgba(60, 40, 20, 0.20);
+  --text: #2b2620;
+  --muted: #6b6258;
+  --accent: #c96a4a;
+  --accent-soft: rgba(201, 106, 74, 0.16);
+  --accent-2: #6b8a64;
+  --shadow-glass: 0 8px 32px rgba(60,40,20,0.12), inset 0 1px 0 rgba(255,255,255,0.6);
+  --shadow-hover: 0 18px 48px rgba(60,40,20,0.18), inset 0 1px 0 rgba(255,255,255,0.7);
+  --bg-gradient: radial-gradient(1200px 700px at 8% -5%, rgba(201,106,74,0.12), transparent 60%),
+    radial-gradient(900px 600px at 92% 0%, rgba(107,138,100,0.08), transparent 60%),
+    #f6f1e9;
 }
-body[data-theme="light"]::before { opacity: 0.03; }
+body[data-theme="light"]::before { opacity: 0.02; }
+@supports not (backdrop-filter: blur(1px)) {
+  body[data-theme="light"] .glass { background: rgba(255,255,255,0.9); }
+}
 
 /* Compactness */
 body.compact { --gap: .5rem; --space: .5rem; }
