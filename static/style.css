@@ -623,7 +623,19 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 }
 .brand__sub { margin: 0.15rem 0 0; color: var(--muted); font-size: 0.85rem; }
 
-/* Print styles */
+/* Page header */
+.page-header { margin-bottom: 1.25rem; }
+.page-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.8rem, 3vw, 2.6rem);
+  letter-spacing: -0.02em;
+  margin: 0 0 .25rem;
+  background: linear-gradient(120deg, var(--text), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
 @media print {
   .site-header, .side-menu, .menu-overlay, .menuToggle, .themeToggle, #menuToggle, #themeToggle,
   .widget__controls, .chat-form, .wish-form, .weather-form, .view-all, .toast-container,
