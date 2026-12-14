@@ -127,13 +127,26 @@ body::before {
 .btn--ghost { padding: 0.2rem 0.55rem; font-size: 0.85rem; background: transparent; }
 
 .widgets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 1rem;
   padding: 1rem 1.5rem 2rem;
   max-width: 1500px;
   margin: 0 auto;
+  align-items: stretch;
+}
+.bento-3 { grid-column: span 3; }
+.bento-4 { grid-column: span 4; }
+.bento-6 { grid-column: span 6; }
+.bento-12 { grid-column: span 12; }
+@media (max-width: 900px) {
+  .widgets { grid-template-columns: repeat(6, 1fr); }
+  .bento-6 { grid-column: span 6; }
+  .bento-3 { grid-column: span 3; }
+}
+@media (max-width: 560px) {
+  .widgets { grid-template-columns: 1fr; }
+  .bento-3, .bento-4, .bento-6, .bento-12 { grid-column: span 1; }
 }
 
 .widget {
@@ -149,7 +162,8 @@ body::before {
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   resize: both;
   overflow: auto;
-  height: 180px;
+  min-height: 180px;
+  height: auto;
   position: relative;
   animation: rise .7s cubic-bezier(.2,.7,.2,1) both;
   transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
@@ -450,7 +464,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 }
 
 /* Widget height preference */
-.widget { min-height: var(--widget-min-h, 0); }
+.widget { min-height: var(--widget-min-h, 180px); }
 
 /* Toast notifications */
 .toast-container {
