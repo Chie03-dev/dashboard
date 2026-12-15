@@ -93,6 +93,41 @@ window.DP = window.DP || {};
 })();
 
 
+// Offline indicator
+(function(){
+  function createBanner(){
+    if (document.getElementById('offlineBanner')) return;
+    const b = document.createElement('div');
+    b.id = 'offlineBanner';
+    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;display:none;align-items:center;justify-content:center;gap:.75rem;padding:.6rem 1rem;background:var(--surface-glass-strong);backdrop-filter:blur(12px);border-bottom:1px solid var(--glass-border);color:var(--text);font-size:.85rem;';
+    b.innerHTML = '<span>You are offline.</span><button class="btn btn--ghost" type="button" id="offlineRetry" style="font-size:.8rem;">Retry</button>';
+    document.body.appendChild(b);
+    document.getElementById('offlineRetry').addEventListener('click', () => { if (navigator.onLine) location.reload(); });
+  }
+  function setOffline(on){
+    const b = document.getElementById('offlineBanner');
+    if (!b) return;
+    b.style.display = on ? 'flex' : 'none';
+  }
+  function init(){
+    createBanner();
+    setOffline(!navigator.onLine);
+    window.addEventListener('online', () => setOffline(false));
+    window.addEventListener('offline', () => setOffline(true));
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+
+  // Wrap fetch to detect network failures
+  const origFetch = window.fetch;
+  window.fetch = function(...args){
+    return origFetch.apply(this, args).catch(err => {
+      setOffline(true);
+      throw err;
+    });
+  };
+})();
+
+
 // Scroll reveal (all pages)
 (function(){
   function init(){
