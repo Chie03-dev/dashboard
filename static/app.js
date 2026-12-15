@@ -382,6 +382,37 @@ if(chatInputEl){ chatInputEl.addEventListener('keydown', e=>{ if(e.key==='Enter'
   targets.forEach(t => io.observe(t));
 })();
 
+// Keyboard shortcuts modal
+document.addEventListener('keydown', e=>{
+  if(e.key==='?'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
+    e.preventDefault();
+    openShortcutsModal();
+  }
+});
+function openShortcutsModal(){
+  let m = document.getElementById('shortcutsModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'shortcutsModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);backdrop-filter:blur(4px);';
+    m.innerHTML = '<div class="glass" style="width:min(480px,90vw);padding:1.5rem;border-radius:var(--radius);"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;"><h2 style="margin:0;font-family:var(--font-display);">Keyboard shortcuts</h2><button class="btn btn--ghost" type="button" data-icon="close" id="shortcutsClose"></button></div><ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.5rem;font-size:.9rem;"><li><kbd>?</kbd> Show this help</li><li><kbd>Esc</kbd> Close menu / modal</li><li><kbd>Ctrl/Cmd + K</kbd> Open command palette</li><li><kbd>Enter</kbd> Submit chat / wish</li></ul></div>';
+    document.body.appendChild(m);
+    if (window.DPIcons) window.DPIcons.inject();
+    m.addEventListener('click', (ev) => { if (ev.target === m) closeShortcutsModal(); });
+    document.getElementById('shortcutsClose').addEventListener('click', closeShortcutsModal);
+  }
+  m.style.display = 'flex';
+  const closeBtn = document.getElementById('shortcutsClose');
+  if (closeBtn) closeBtn.focus();
+}
+function closeShortcutsModal(){
+  const m = document.getElementById('shortcutsModal');
+  if (m) m.style.display = 'none';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeShortcutsModal(); });
+
 // System theme listener
 (function(){
   try {
