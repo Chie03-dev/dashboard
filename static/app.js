@@ -381,3 +381,18 @@ if(chatInputEl){ chatInputEl.addEventListener('keydown', e=>{ if(e.key==='Enter'
   }, { threshold: 0.12 });
   targets.forEach(t => io.observe(t));
 })();
+
+// System theme listener
+(function(){
+  try {
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    mql.addEventListener('change', () => {
+      if ((lsGet('theme') || 'dark') === 'system') {
+        const resolved = mql.matches ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', resolved);
+        const btn = document.getElementById('themeToggle');
+        if (btn) { btn.setAttribute('data-icon', resolved === 'light' ? 'themeLight' : 'themeDark'); if (window.DPIcons) window.DPIcons.inject(); }
+      }
+    });
+  } catch(e){}
+})();
