@@ -53,15 +53,14 @@ function empty(el, msg, retry){
 // Theme toggle
 const themeBtn = document.getElementById('themeToggle');
 const storedTheme = lsGet('theme') || 'dark';
-document.documentElement.setAttribute('data-theme', storedTheme);
-themeBtn.textContent = storedTheme === 'light' ? '☀️' : '🌙';
-themeBtn.setAttribute('aria-pressed', storedTheme === 'light');
+const resolvedTheme = (storedTheme === 'system') ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : storedTheme;
+document.documentElement.setAttribute('data-theme', resolvedTheme);
+if (themeBtn) { themeBtn.setAttribute('data-icon', resolvedTheme === 'light' ? 'themeLight' : 'themeDark'); if (window.DPIcons) window.DPIcons.inject(); }
 themeBtn.addEventListener('click', () => {
   const isLight = document.documentElement.getAttribute('data-theme') === 'light';
   const next = isLight ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', next);
-  themeBtn.textContent = next === 'light' ? '☀️' : '🌙';
-  themeBtn.setAttribute('aria-pressed', next === 'light');
+  if (themeBtn) { themeBtn.setAttribute('data-icon', next === 'light' ? 'themeLight' : 'themeDark'); if (window.DPIcons) window.DPIcons.inject(); }
   try { localStorage.setItem('theme', next); } catch(e){}
 });
 

@@ -36,8 +36,21 @@ window.DP = window.DP || {};
 
   function applyTheme(){
     const t = DP.get('theme') || 'dark';
-    document.body.setAttribute('data-theme', t);
+    const resolved = (t === 'system') ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+    document.body.setAttribute('data-theme', resolved);
+    const btn = document.getElementById('themeToggle');
+    if (btn) {
+      btn.setAttribute('data-icon', resolved === 'light' ? 'themeLight' : 'themeDark');
+      if (window.DPIcons) window.DPIcons.inject();
+    }
   }
+  // Live-update when system theme changes and user chose 'system'
+  try {
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    mql.addEventListener('change', () => {
+      if ((DP.get('theme') || 'dark') === 'system') applyTheme();
+    });
+  } catch(e){}
   function applyCompact(){
     const c = DP.get('compactness') || 'comfortable';
     document.body.classList.toggle('compact', c === 'compact');

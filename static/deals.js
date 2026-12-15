@@ -50,10 +50,11 @@ function showToast(message, type='info'){
 }
 
 function setTheme(theme){
-  document.body.setAttribute('data-theme', theme);
-  localStorage.setItem('theme', theme);
+  const resolved = (theme === 'system') ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme;
+  document.body.setAttribute('data-theme', resolved);
+  try { localStorage.setItem('theme', theme); } catch(e){}
   const toggle = document.getElementById('themeToggle');
-  if(toggle) toggle.textContent = theme === 'dark' ? '☀️' : '🌙';
+  if(toggle){ toggle.setAttribute('data-icon', resolved === 'dark' ? 'themeLight' : 'themeDark'); if(window.DPIcons) window.DPIcons.inject(); }
 }
 
 function initTheme(){
